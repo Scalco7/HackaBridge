@@ -36,6 +36,9 @@ env/
 *.sqlite
 *.sqlite3
 
+# Uploaded user files (photos, PDFs)
+uploads/
+
 # Testing & Linting
 .pytest_cache/
 .coverage

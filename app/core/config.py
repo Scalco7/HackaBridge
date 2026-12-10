@@ -25,6 +25,7 @@ class Settings(BaseSettings):
     ]
 
     DATABASE_URL: str = "sqlite:///./hackabridge.db"
+    UPLOADS_DIR: str = "uploads"
 
     SECRET_KEY: str = "troque-esta-chave-por-uma-string-secreta-segura"
     ACCESS_TOKEN_EXPIRE_MINUTES: int = 60

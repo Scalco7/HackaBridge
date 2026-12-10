@@ -1,9 +1,12 @@
-"""Configuração da conexão com o banco de dados (SQLAlchemy 2.0)."""
+"""Configuração da conexão com o banco de dados (SQLAlchemy 2.0 + PostgreSQL)."""
 
 from collections.abc import Generator
+from datetime import datetime, timezone
+import uuid
 
-from sqlalchemy import create_engine
-from sqlalchemy.orm import DeclarativeBase, Session, sessionmaker
+from sqlalchemy import JSON, DateTime, Uuid, create_engine
+from sqlalchemy.dialects.postgresql import JSONB
+from sqlalchemy.orm import DeclarativeBase, Mapped, Session, mapped_column, sessionmaker
 
 from app.core.config import settings
 
@@ -17,9 +20,38 @@ engine = create_engine(
 
 SessionLocal = sessionmaker(autocommit=False, autoflush=False, bind=engine)
 
+# Tipo portável: usa JSONB nativo no PostgreSQL e JSON padrão no SQLite (testes em memória).
+JSONType = JSON().with_variant(JSONB(), "postgresql")
+
 
 class Base(DeclarativeBase):
     """Classe base para todos os modelos SQLAlchemy do projeto."""
+
+
+class UUIDPrimaryKeyMixin:
+    """Mixin para chave primária interna em UUID v4."""
+
+    id: Mapped[uuid.UUID] = mapped_column(
+        Uuid(as_uuid=True),
+        primary_key=True,
+        default=uuid.uuid4,
+    )
+
+
+class TimestampMixin:
+    """Mixin padrão de auditoria temporal (UTC)."""
+
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True),
+        default=lambda: datetime.now(timezone.utc),
+        nullable=False,
+    )
+    updated_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True),
+        default=lambda: datetime.now(timezone.utc),
+        onupdate=lambda: datetime.now(timezone.utc),
+        nullable=False,
+    )
 
 
 def get_db() -> Generator[Session, None, None]:
