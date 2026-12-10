@@ -6,11 +6,13 @@ Para adicionar um novo módulo de rotas na plataforma:
 """
 
 from fastapi import APIRouter
+from app.modules.dashboard.router import router as dashboard_router
 
 from app.modules.health.router import router as health_router
 from app.modules.items.router import router as items_router
 
 api_router = APIRouter()
+api_router.include_router(dashboard_router)
 
 # --- Registre aqui os routers de cada módulo ---
 api_router.include_router(health_router)
