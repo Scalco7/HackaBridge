@@ -142,14 +142,6 @@ function render3d() {
   const frame = byId('artifactFrame');
   const placeholder = byId('modelPlaceholder');
   byId('modelHeading').textContent = state.modelFloorView === 'todos' ? 'Modelo 3D · Todos os pisos' : floor?.name ? `Modelo 3D · ${floor.name}` : 'Modelo 3D do edifício';
-  if (!selected) {
-    viewer.hidden = true;
-    frame.hidden = true;
-    placeholder.hidden = false;
-    byId('modelNote').hidden = true;
-    renderDetail(null);
-    return;
-  }
   placeholder.hidden = true;
   byId('modelNote').hidden = false;
   if (supportedModel) {
@@ -164,10 +156,10 @@ function render3d() {
     frame.hidden = false;
     const localModel = '/static/digital-twin/model-3d.html';
     if (frame.getAttribute('src') !== localModel) frame.src = localModel;
-    byId('modelNote').textContent = 'Modelo IFC local. Clique num equipamento para ver a ficha e acompanhar os dados atualizados do sistema.';
+    byId('modelNote').textContent = 'Modelo IFC local. Clique num equipamento no modelo 3D ou na planta 2D para ver a ficha atualizada.';
     syncModelFrame();
   }
-  renderDetail(selected);
+  renderDetail(selected || null);
 }
 function syncModelFrame() {
   const frame = byId('artifactFrame');

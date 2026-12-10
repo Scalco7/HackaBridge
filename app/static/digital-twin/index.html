@@ -4,20 +4,39 @@
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <meta name="description" content="Plantas interativas e estado atualizado dos equipamentos de segurança." />
-    <title>Plantas 2D/3D — modellame</title>
+    <title>Plantas 2D/3D — SOTER</title>
+    <link rel="icon" type="image/x-icon" href="/static/images/brand/logo.ico" />
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@500;600&family=Libre+Franklin:wght@600;700&display=swap" rel="stylesheet" />
+    <link rel="stylesheet" href="/static/css/design-tokens.css" />
+    <link rel="stylesheet" href="/static/css/layout.css" />
+    <link rel="stylesheet" href="/static/css/alerts-bell.css" />
     <link rel="stylesheet" href="/static/digital-twin/styles.css" />
+    <style>:root { --page-max-width: 1450px; } .page { padding-top: 22px; }</style>
     <script type="module" src="https://ajax.googleapis.com/ajax/libs/model-viewer/4.0.0/model-viewer.min.js"></script>
   </head>
   <body>
-    <header class="topbar">
-      <a class="brand" href="/" aria-label="modellame"><img src="/static/images/brand/logo-big.png" alt="modellame" /></a>
-      <div class="topbar-title"><span>VISUALIZAÇÃO DO EDIFÍCIO</span><strong id="buildingName">Carregando plantas…</strong></div>
-      <a class="back-link" href="/">← Voltar ao painel</a>
+    <header class="modellame-topbar">
+      <div class="modellame-topbar-inner">
+        <div style="display: flex; align-items: center; gap: 20px;">
+          <a class="modellame-brand" href="/" aria-label="MODELLAME">
+            <img src="/static/images/brand/logo-big.png" alt="MODELLAME" />
+          </a>
+          <div class="topbar-title"><span>VISUALIZAÇÃO DO EDIFÍCIO</span><strong id="buildingName">Carregando plantas…</strong></div>
+        </div>
+        <div id="alertsBellMount"></div>
+      </div>
     </header>
     <main class="page">
+      <div class="page-back-bar">
+        <a href="/" class="page-back-link">
+          <svg width="16" height="16" viewBox="0 0 20 20" fill="none" aria-hidden="true">
+            <path d="M12.5 5L7.5 10L12.5 15" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" />
+          </svg>
+          <span>Voltar ao dashboard</span>
+        </a>
+      </div>
       <section class="intro">
         <div>
           <p class="eyebrow">GÉMEO DIGITAL · SCIE</p>
@@ -81,7 +100,7 @@
             <div class="panel-toolbar"><div><p class="eyebrow">VISTA 3D</p><h2 id="modelHeading">Modelo do edifício</h2></div><button type="button" class="button-secondary" id="backToPlan">← Voltar à planta 2D</button></div>
             <div class="model-stage" id="modelStage">
               <model-viewer id="modelViewer" camera-controls touch-action="pan-y" interaction-prompt="auto" shadow-intensity="0.7" exposure="1" alt="Modelo 3D interativo do edifício" hidden></model-viewer>
-              <iframe id="artifactFrame" title="Modelo 3D local da planta SCIE" src="/static/digital-twin/model-3d.html" loading="lazy" allowfullscreen hidden></iframe>
+              <iframe id="artifactFrame" title="Modelo 3D local da planta SCIE" src="/static/digital-twin/model-3d.html" allowfullscreen hidden></iframe>
               <div class="model-placeholder" id="modelPlaceholder">
                 <div><p class="eyebrow">MODELO 3D</p><h3>Escolha um equipamento para localizar</h3><p>Clique num equipamento na planta 2D para abrir o modelo no piso e na localização correspondentes.</p><button type="button" class="button-secondary" id="chooseEquipment">← Ir para a planta 2D</button></div>
               </div>
@@ -95,6 +114,7 @@
       <footer class="page-footer"><span id="lastUpdated">A aguardar atualização</span><span>Atualização automática a cada 5 segundos</span></footer>
     </main>
     <script src="/static/digital-twin/app.js"></script>
+    <script src="/static/js/alerts-bell.js"></script>
   </body>
 </html>
 
