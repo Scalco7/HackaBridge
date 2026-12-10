@@ -10,12 +10,14 @@
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@500&family=Libre+Franklin:wght@600;700&display=swap" rel="stylesheet" />
     <link rel="stylesheet" href="/static/dashboard/styles.css" />
     <link rel="stylesheet" href="/static/dashboard/cards.css" />
+    <link rel="stylesheet" href="/static/dashboard/documents.css" />
     <link rel="stylesheet" href="/static/css/alerts-bell.css" />
   </head>
   <body>
     <aside class="side-menu" id="sideMenu">
       <a href="#dashboard" class="side-link active" data-view="dashboard">Visão geral</a>
       <button class="side-link" id="historyButton" type="button">Histórico de avarias</button>
+      <button class="side-link" id="documentsButton" type="button">Documentos</button>
       <a href="/manager/equipments" class="side-link">Gerir equipamentos</a>
     </aside>
     <header class="topbar">
@@ -30,14 +32,40 @@
     <main class="page">
       <div class="page-heading">
         <div><p class="eyebrow" id="today"></p><h1>Segurança do edifício</h1></div>
-        <button class="button" id="reportButton" type="button">Gerar relatório <span aria-hidden="true">↗</span></button>
+        <div class="heading-actions">
+          <button class="text-button" id="reportButton" type="button">Gerar relatório ↗</button>
+          <button class="button add-document" id="addDocument" type="button"><span aria-hidden="true">＋</span> Adicionar documento</button>
+        </div>
       </div>
       <section id="dashboard" aria-live="polite"></section>
       <section id="resolution" hidden></section>
     </main>
     <div class="toast" id="toast" role="status" aria-live="polite"></div>
+    <dialog id="documentDialog" aria-labelledby="documentTitle">
+      <form id="documentForm">
+        <div class="document-dialog-heading"><h2 id="documentTitle">Adicionar documento</h2><button type="button" id="closeDocument" class="text-button" aria-label="Fechar formulário">Fechar</button></div>
+        <p>Guarde o original e registe as informações que devem constar no relatório.</p>
+        <label class="upload-box">Ficheiro ou fotografia
+          <input type="file" name="file" accept="application/pdf,image/jpeg,image/png,image/webp" required>
+          <small>PDF, JPEG, PNG ou WebP · até 15 MB. No telemóvel pode escolher uma fotografia.</small>
+          <small>Ao selecionar, o ficheiro é enviado ao Gemini para sugerir os campos. Reveja antes de guardar.</small>
+        </label>
+        <div class="extraction-progress"><p id="extractionStatus" role="status" aria-live="polite">Selecione um documento para preencher automaticamente.</p><button id="retryExtraction" class="text-button" type="button" hidden>Tentar extração novamente</button></div>
+        <label>Título<input name="title" maxlength="200" required placeholder="Ex.: Laudo de manutenção dos extintores"></label>
+        <div class="form-row"><label>Tipo<select name="document_type" required>
+          <option value="TECHNICAL_REPORT">Laudo técnico</option><option value="RESPONSIBILITY_TERM">Termo de responsabilidade</option><option value="INSPECTION_REPORT">Relatório de inspeção</option><option value="PHOTO_EVIDENCE">Fotografia de evidência</option><option value="CERTIFICATE">Certificado</option><option value="OTHER">Outro documento</option>
+        </select></label><label>Data de emissão<input name="issued_at" type="date" required></label></div>
+        <div class="form-row"><label>Empresa / técnico emissor<input name="issuer" maxlength="150" required></label><label>Referência (opcional)<input name="reference" maxlength="120" placeholder="Número do laudo ou termo"></label></div>
+        <label>Equipamentos abrangidos (opcional)<input name="equipment_codes" maxlength="1000" placeholder="EXT-001, EXT-002"><small>Separe as referências por vírgulas. Deixe vazio para documentos gerais do edifício.</small></label>
+        <label>Informações para o relatório<textarea name="summary" rows="4" maxlength="10000" required placeholder="Descreva os trabalhos realizados, resultados e observações do documento."></textarea><small>Os dados extraídos são sugestões. Pode editar todos os campos antes de guardar.</small></label>
+        <p class="retention-note">O original será conservado por, no mínimo, 10 anos a partir do envio. Uma correção deve ser enviada como novo documento.</p>
+        <p id="documentError" role="alert" hidden></p>
+        <div class="form-actions"><button type="submit" class="button" id="saveDocument">Guardar documento</button></div>
+      </form>
+    </dialog>
     <script src="/static/dashboard/report.js"></script>
     <script src="/static/dashboard/app.js"></script>
+    <script src="/static/dashboard/documents.js"></script>
     <script src="/static/js/alerts-bell.js"></script>
   </body>
 </html>
