@@ -27,7 +27,10 @@ logger = logging.getLogger(__name__)
 async def lifespan(_app: FastAPI) -> AsyncGenerator[None, None]:
     """Executa rotinas de inicialização e encerramento da aplicação."""
     logger.info("Inicializando %s v%s (%s)", settings.APP_NAME, settings.APP_VERSION, settings.ENVIRONMENT)
-    init_db()
+    try:
+        init_db()
+    except Exception:
+        logger.exception("Falha ao inicializar tabelas no banco de dados durante o startup.")
     yield
     logger.info("Encerrando %s", settings.APP_NAME)
 

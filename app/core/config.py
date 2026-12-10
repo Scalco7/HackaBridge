@@ -1,10 +1,15 @@
 """Configurações centralizadas da aplicação via variáveis de ambiente (.env)."""
 
 from functools import lru_cache
+import os
 from pathlib import Path
 
 from pydantic import SecretStr
 from pydantic_settings import BaseSettings, SettingsConfigDict
+
+_IS_VERCEL = bool(os.getenv("VERCEL"))
+_DEFAULT_DATABASE_URL = "sqlite:////tmp/hackabridge.db" if _IS_VERCEL else "sqlite:///./hackabridge.db"
+_DEFAULT_UPLOADS_DIR = "/tmp/uploads" if _IS_VERCEL else "uploads"
 
 
 class Settings(BaseSettings):
@@ -26,8 +31,8 @@ class Settings(BaseSettings):
         "http://127.0.0.1:5173",
     ]
 
-    DATABASE_URL: str = "sqlite:///./hackabridge.db"
-    UPLOADS_DIR: str = "uploads"
+    DATABASE_URL: str = _DEFAULT_DATABASE_URL
+    UPLOADS_DIR: str = _DEFAULT_UPLOADS_DIR
     GEMINI_API_KEY: SecretStr | None = None
     GEMINI_MODEL: str = "gemini-3.5-flash-lite"
 

@@ -2,6 +2,7 @@
 
 from collections.abc import Generator
 from datetime import datetime, timezone
+import importlib.util
 import uuid
 
 from sqlalchemy import JSON, DateTime, Uuid, create_engine
@@ -10,10 +11,21 @@ from sqlalchemy.orm import DeclarativeBase, Mapped, Session, mapped_column, sess
 
 from app.core.config import settings
 
-connect_args = {"check_same_thread": False} if settings.DATABASE_URL.startswith("sqlite") else {}
+
+def normalize_database_url(url: str) -> str:
+    """Ajusta URLs `postgres://` e `postgresql://` para o driver PostgreSQL instalado (`psycopg` v3 ou `psycopg2`)."""
+    if url.startswith("postgres://"):
+        url = "postgresql://" + url[len("postgres://") :]
+    if url.startswith("postgresql://") and importlib.util.find_spec("psycopg") is not None:
+        return "postgresql+psycopg://" + url[len("postgresql://") :]
+    return url
+
+
+DATABASE_URL = normalize_database_url(settings.DATABASE_URL)
+connect_args = {"check_same_thread": False} if DATABASE_URL.startswith("sqlite") else {}
 
 engine = create_engine(
-    settings.DATABASE_URL,
+    DATABASE_URL,
     connect_args=connect_args,
     pool_pre_ping=True,
 )
