@@ -35,13 +35,53 @@
         <div><p class="eyebrow" id="today"></p><h1>Segurança do edifício</h1></div>
         <div class="heading-actions">
           <button class="text-button" id="reportButton" type="button">Gerar relatório ↗</button>
-          <button class="button add-document" id="addDocument" type="button"><span aria-hidden="true">＋</span> Adicionar documento</button>
+          <button class="button add-document" id="newReportBtn" type="button"><span aria-hidden="true">＋</span> Novo report / manutenção</button>
         </div>
       </div>
       <section id="dashboard" aria-live="polite"></section>
       <section id="resolution" hidden></section>
     </main>
     <div class="toast" id="toast" role="status" aria-live="polite"></div>
+    <dialog id="newReportDialog" aria-labelledby="newReportTitle">
+      <form id="newReportForm">
+        <div class="document-dialog-heading">
+          <h2 id="newReportTitle">Novo report / pedido de manutenção</h2>
+          <button type="button" id="closeNewReport" class="text-button" aria-label="Fechar formulário">Fechar</button>
+        </div>
+        <p>Registe uma nova avaria (RS 3) ou pedido de manutenção para um equipamento do edifício.</p>
+        <label>Equipamento
+          <select name="equipment_token" id="newReportEquipment" required>
+            <option value="">A carregar equipamentos…</option>
+          </select>
+        </label>
+        <div class="form-row">
+          <label>Tipo de pedido
+            <select name="request_kind" required>
+              <option value="incident">Avaria / Ocorrência (RS 3)</option>
+              <option value="maintenance">Pedido de Manutenção</option>
+            </select>
+          </label>
+          <label>Prioridade
+            <select name="severity" required>
+              <option value="HIGH">Urgente</option>
+              <option value="MEDIUM" selected>Normal / Pendente</option>
+              <option value="CRITICAL">Crítica — equipamento inoperante</option>
+              <option value="LOW">Baixa</option>
+            </select>
+          </label>
+        </div>
+        <label>Título / resumo curto
+          <input name="title" maxlength="200" required placeholder="Ex.: Lacre rompido ou necessidade de recarga" />
+        </label>
+        <label>Descrição detalhada <span class="optional">(opcional)</span>
+          <textarea name="description" rows="3" maxlength="2000" placeholder="Descreva o problema detetado ou o serviço necessário..."></textarea>
+        </label>
+        <p id="newReportError" class="form-error-inline" role="alert" hidden></p>
+        <div class="form-actions">
+          <button type="submit" class="button" id="saveNewReport">Criar pedido</button>
+        </div>
+      </form>
+    </dialog>
     <dialog id="documentDialog" aria-labelledby="documentTitle">
       <form id="documentForm">
         <div class="document-dialog-heading"><h2 id="documentTitle">Adicionar documento</h2><button type="button" id="closeDocument" class="text-button" aria-label="Fechar formulário">Fechar</button></div>
