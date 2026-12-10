@@ -318,4 +318,126 @@ function showHistory() {
 document.querySelector('[data-view="dashboard"]').onclick = () => { closeResolution(); document.querySelector('#sideMenu').classList.remove('open'); };
 document.querySelector('#historyButton').onclick = () => { showHistory(); document.querySelector('#sideMenu').classList.remove('open'); };
 document.querySelector('#menuToggle').onclick = () => document.querySelector('#sideMenu').classList.toggle('open');
+
+// --- Modal: Novo report / pedido de manutenção ---
+const newReportBtn = document.querySelector('#newReportBtn');
+const newReportDialog = document.querySelector('#newReportDialog');
+const newReportForm = document.querySelector('#newReportForm');
+const newReportEquipment = document.querySelector('#newReportEquipment');
+const newReportError = document.querySelector('#newReportError');
+const closeNewReportBtn = document.querySelector('#closeNewReport');
+let availableEquipments = [];
+
+async function loadEquipmentsForReport() {
+  try {
+    const res = await fetch('/api/v1/equipments?limit=100');
+    if (!res.ok) throw new Error('Falha ao carregar equipamentos.');
+    const body = await res.json();
+    availableEquipments = body.items || [];
+    if (!availableEquipments.length) {
+      newReportEquipment.innerHTML = '<option value="">Nenhum equipamento registado (cadastre em Gerir equipamentos)</option>';
+      return;
+    }
+    newReportEquipment.innerHTML = '<option value="">Selecione o equipamento…</option>' +
+      availableEquipments.map((eq) => {
+        const loc = [eq.floor_name, eq.zone_name].filter(Boolean).join(' · ');
+        return `<option value="${safe(eq.public_token)}">${safe(eq.asset_code)} — ${safe(eq.equipment_type)}${loc ? ' (' + safe(loc) + ')' : ''}</option>`;
+      }).join('');
+  } catch {
+    newReportEquipment.innerHTML = '<option value="">Não foi possível carregar os equipamentos</option>';
+  }
+}
+
+if (newReportBtn && newReportDialog) {
+  newReportBtn.onclick = async () => {
+    newReportError.hidden = true;
+    newReportForm.reset();
+    newReportDialog.showModal();
+    await loadEquipmentsForReport();
+  };
+}
+if (closeNewReportBtn && newReportDialog) {
+  closeNewReportBtn.onclick = () => newReportDialog.close();
+}
+
+if (newReportForm) {
+  newReportForm.onsubmit = async (event) => {
+    event.preventDefault();
+    newReportError.hidden = true;
+    const saveBtn = document.querySelector('#saveNewReport');
+    const fields = new FormData(newReportForm);
+    const token = String(fields.get('equipment_token') || '').trim();
+    const requestKind = String(fields.get('request_kind') || 'incident');
+    const severity = String(fields.get('severity') || 'MEDIUM');
+    const title = String(fields.get('title') || '').trim();
+    const description = String(fields.get('description') || '').trim();
+
+    if (!token) {
+      newReportError.textContent = 'Selecione um equipamento para criar o pedido.';
+      newReportError.hidden = false;
+      return;
+    }
+
+    const eq = availableEquipments.find((item) => item.public_token === token);
+    saveBtn.disabled = true;
+    saveBtn.textContent = 'A registar…';
+
+    try {
+      const response = await fetch(`/api/v1/equipments/public/${encodeURIComponent(token)}/report`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          title,
+          description: description || title,
+          severity,
+          reporter_name: data?.manager || 'Gestor de Segurança',
+        }),
+      });
+      const result = await response.json();
+      if (!response.ok) {
+        throw new Error(result.error?.message || 'Não foi possível criar o pedido.');
+      }
+
+      const todayLabel = new Date().toLocaleDateString('pt-PT', { day: '2-digit', month: 'short', year: 'numeric' });
+      const locText = eq
+        ? [eq.floor_name, eq.zone_name, eq.location_description].filter(Boolean).join(' · ') || eq.building_name || 'Edifício'
+        : 'Edifício';
+
+      if (data) {
+        if (requestKind === 'maintenance') {
+          data.maintenance.unshift({
+            id: eq?.asset_code || result.record_number,
+            equipment: eq?.equipment_type || title,
+            location: locText,
+            dueDate: todayLabel,
+            daysUntil: 0,
+            description: title,
+          });
+        } else {
+          data.incidents.unshift({
+            id: eq?.asset_code || result.record_number,
+            equipment: eq?.equipment_type || 'Equipamento',
+            location: locText,
+            description: description ? `${title} — ${description}` : title,
+            reportedAt: todayLabel,
+            priority: severity === 'HIGH' || severity === 'CRITICAL' ? 'Urgente' : 'Pendente',
+            reference: result.record_number,
+          });
+        }
+        renderDashboard();
+      }
+
+      newReportDialog.close();
+      newReportForm.reset();
+      notify(`Pedido registado com protocolo ${result.record_number}.`);
+    } catch (err) {
+      newReportError.textContent = err.message || 'Erro ao registar o pedido.';
+      newReportError.hidden = false;
+    } finally {
+      saveBtn.disabled = false;
+      saveBtn.textContent = 'Criar pedido';
+    }
+  };
+}
+
 getDashboardData().then((result) => { data = result; renderDashboard(); }).catch(() => { dashboard.innerHTML = '<p class="load-error">Não foi possível carregar os dados.</p>'; });

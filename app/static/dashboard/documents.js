@@ -146,8 +146,10 @@ async function showDocuments() {
   try {
     const documents = await fetchDocuments();
     if (requestId !== documentViewRequest || resolution.hidden || !resolution.querySelector('[data-doc-loading]')) return;
-    resolution.innerHTML = `<button type="button" class="back-link" id="backFromDocuments">← Voltar ao dashboard</button><div class="document-list-heading"><h2>Arquivo documental</h2><p>${documents.length} documento(s) · Originais conservados por, no mínimo, 10 anos.</p></div><div class="document-list">${documents.map(doc => `<article class="document-card"><h3>${safe(doc.title)}</h3><p class="document-meta">${safe(documentTypes[doc.document_type] || doc.document_type)} · ${safe(doc.issuer)} · Emissão: ${displayDate(doc.issued_at)}</p><p class="document-meta">${safe(doc.reference || 'Sem referência')} · ${safe(doc.equipment_codes.join(', ') || 'Documento geral do edifício')}</p><p>${safe(doc.summary)}</p><p class="document-meta">Recebido: ${displayDate(doc.created_at)} · Conservar pelo menos até ${displayDate(doc.retain_until)}</p><a href="/api/v1/documents/${encodeURIComponent(doc.id)}/download">Descarregar original · ${safe(doc.file_name)}</a><details><summary>Integridade do original</summary><p><code>SHA-256: ${safe(doc.sha256_hash)}</code></p></details></article>`).join('') || '<p class="empty">Ainda não há documentos. Utilize “+ Adicionar documento” para guardar o primeiro.</p>'}</div>`;
+    resolution.innerHTML = `<button type="button" class="back-link" id="backFromDocuments">← Voltar ao dashboard</button><div class="document-list-heading" style="display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;"><div><h2>Arquivo documental</h2><p>${documents.length} documento(s) · Originais conservados por, no mínimo, 10 anos.</p></div><button type="button" class="button" id="addDocumentInline">+ Adicionar documento</button></div><div class="document-list">${documents.map(doc => `<article class="document-card"><h3>${safe(doc.title)}</h3><p class="document-meta">${safe(documentTypes[doc.document_type] || doc.document_type)} · ${safe(doc.issuer)} · Emissão: ${displayDate(doc.issued_at)}</p><p class="document-meta">${safe(doc.reference || 'Sem referência')} · ${safe(doc.equipment_codes.join(', ') || 'Documento geral do edifício')}</p><p>${safe(doc.summary)}</p><p class="document-meta">Recebido: ${displayDate(doc.created_at)} · Conservar pelo menos até ${displayDate(doc.retain_until)}</p><a href="/api/v1/documents/${encodeURIComponent(doc.id)}/download">Descarregar original · ${safe(doc.file_name)}</a><details><summary>Integridade do original</summary><p><code>SHA-256: ${safe(doc.sha256_hash)}</code></p></details></article>`).join('') || '<p class="empty">Ainda não há documentos. Utilize “+ Adicionar documento” para guardar o primeiro.</p>'}</div>`;
     document.querySelector('#backFromDocuments').onclick = closeResolution;
+    const inlineAddBtn = document.querySelector('#addDocumentInline');
+    if (inlineAddBtn) inlineAddBtn.onclick = openDocumentDialog;
   } catch (error) {
     if (requestId !== documentViewRequest || resolution.hidden || !resolution.querySelector('[data-doc-loading]')) return;
     resolution.innerHTML = `<p role="alert">${safe(error.message)}</p><button class="text-button" id="retryDocuments">Tentar novamente</button>`;
@@ -155,11 +157,14 @@ async function showDocuments() {
   }
 }
 
-document.querySelector('#addDocument').onclick = () => {
+function openDocumentDialog() {
   documentError.hidden = true;
   documentForm.elements.issued_at.max = new Date().toISOString().slice(0, 10);
   documentDialog.showModal();
-};
+}
+
+const addDocumentBtn = document.querySelector('#addDocument');
+if (addDocumentBtn) addDocumentBtn.onclick = openDocumentDialog;
 document.querySelector('#closeDocument').onclick = () => { if (!savingDocument) documentDialog.close(); };
 documentDialog.addEventListener('cancel', event => { if (savingDocument) event.preventDefault(); });
 document.querySelector('#documentsButton').onclick = showDocuments;
