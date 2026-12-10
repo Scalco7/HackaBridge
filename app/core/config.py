@@ -4,7 +4,7 @@ from functools import lru_cache
 import os
 from pathlib import Path
 
-from pydantic import SecretStr
+from pydantic import SecretStr, field_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 _IS_VERCEL = bool(os.getenv("VERCEL"))
@@ -24,12 +24,28 @@ class Settings(BaseSettings):
     PORT: int = 8000
 
     API_V1_PREFIX: str = "/api/v1"
-    CORS_ORIGINS: list[str] = [
+    CORS_ORIGINS: list[str] | str = [
         "http://localhost:3000",
         "http://localhost:5173",
         "http://127.0.0.1:3000",
         "http://127.0.0.1:5173",
     ]
+
+    @field_validator("CORS_ORIGINS", mode="before")
+    @classmethod
+    def parse_cors_origins(cls, value: list[str] | str) -> list[str]:
+        if isinstance(value, str):
+            cleaned = value.strip()
+            if not cleaned:
+                return []
+            if cleaned.startswith("["):
+                import json
+
+                parsed = json.loads(cleaned)
+                if isinstance(parsed, list):
+                    return [str(item).strip() for item in parsed if str(item).strip()]
+            return [item.strip() for item in cleaned.split(",") if item.strip()]
+        return value
 
     DATABASE_URL: str = _DEFAULT_DATABASE_URL
     UPLOADS_DIR: str = _DEFAULT_UPLOADS_DIR
