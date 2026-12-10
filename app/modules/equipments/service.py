@@ -1,13 +1,11 @@
 """Camada de regras de negócio (Service) do módulo `equipments`."""
 
-import hashlib
-from pathlib import Path
 import uuid
 
 from sqlalchemy.orm import Session
 
-from app.core.config import settings
 from app.core.exceptions import AppException, ConflictError, NotFoundError
+from app.modules.documents.service import DocumentService
 from app.modules.equipments.models import Equipment, EquipmentStatus
 from app.modules.equipments.repository import EquipmentRepository
 from app.modules.equipments.schemas import (
@@ -29,9 +27,6 @@ from app.modules.equipments.schemas import (
 )
 from app.modules.safety_records.models import AnomalySeverity
 
-ALLOWED_IMAGE_EXTENSIONS = {".jpg", ".jpeg", ".png", ".webp", ".heic", ".heif"}
-MAX_PHOTO_SIZE_BYTES = 10 * 1024 * 1024  # 10 MB
-
 STATUS_LABELS: dict[EquipmentStatus, str] = {
     EquipmentStatus.OK: "Em dia",
     EquipmentStatus.WARNING: "Manutenção próxima",
@@ -44,6 +39,7 @@ class EquipmentService:
     """Regras de negócio de inventário e página pública de equipamentos."""
 
     def __init__(self, db: Session) -> None:
+        self.db = db
         self.repository = EquipmentRepository(db)
 
     def _to_detail_response(
@@ -305,30 +301,11 @@ class EquipmentService:
 
         photo_meta: dict | None = None
         if photo_bytes:
-            if len(photo_bytes) > MAX_PHOTO_SIZE_BYTES:
-                raise AppException("A foto excede o limite de 10 MB.")
-
-            mime_type = (photo_content_type or "image/jpeg").lower()
-            if not mime_type.startswith("image/"):
-                raise AppException("Envie apenas arquivos de imagem (JPG, PNG ou WebP).")
-
-            ext = Path(photo_filename or "foto.jpg").suffix.lower()
-            if ext not in ALLOWED_IMAGE_EXTENSIONS:
-                ext = ".jpg"
-
-            upload_dir = Path(settings.UPLOADS_DIR) / "anomalies"
-            upload_dir.mkdir(parents=True, exist_ok=True)
-            stored_name = f"{uuid.uuid4().hex}{ext}"
-            stored_path = upload_dir / stored_name
-            stored_path.write_bytes(photo_bytes)
-
-            photo_meta = {
-                "file_name": photo_filename or stored_name,
-                "file_path": stored_path.as_posix(),
-                "mime_type": mime_type,
-                "file_size_bytes": len(photo_bytes),
-                "sha256_hash": hashlib.sha256(photo_bytes).hexdigest(),
-            }
+            photo_meta = DocumentService(self.db).store_anomaly_photo(
+                content=photo_bytes,
+                filename=photo_filename,
+                content_type=photo_content_type,
+            )
 
         first_line = cleaned_desc.splitlines()[0].strip()
         title = first_line[:120] if len(first_line) <= 120 else f"{first_line[:117]}..."

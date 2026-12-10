@@ -17,6 +17,7 @@
   const DOCUMENT_TYPES = {
     TECHNICAL_REPORT: 'Laudo técnico',
     RESPONSIBILITY_TERM: 'Termo de responsabilidade',
+    FIREFIGHTER_REPORT: 'Relatório dos bombeiros',
     INSPECTION_REPORT: 'Relatório de inspeção',
     PHOTO_EVIDENCE: 'Fotografia de evidência',
     CERTIFICATE: 'Certificado',

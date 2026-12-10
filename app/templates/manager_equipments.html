@@ -547,6 +547,14 @@
       syncBuildingDependents();
     }
 
+    const SYSTEM_TYPE_LABELS = {
+      EXTINGUISHER: "Extintores",
+      HOSE_REEL_RIA: "Carretéis / RIA",
+      SADI: "Deteção (SADI)",
+      TECHNICAL_INSTALLATION: "Instalações Técnicas",
+      OTHER: "Outros",
+    };
+
     function syncBuildingDependents(selected = {}) {
       const bId = buildingSelect.value;
       const systems = optionsData.systems.filter((s) => s.building_id === bId);
@@ -554,9 +562,13 @@
       const zones = optionsData.zones.filter((z) => z.building_id === bId);
       const parents = optionsData.parent_equipments.filter((p) => p.building_id === bId);
 
-      systemSelect.innerHTML = systems
-        .map((s) => `<option value="${s.id}">${escapeHtml(s.name)} (${s.system_type})</option>`)
-        .join("");
+      if (systems.length) {
+        systemSelect.innerHTML = systems
+          .map((s) => `<option value="${s.id}">${escapeHtml(s.name)} (${SYSTEM_TYPE_LABELS[s.system_type] || s.system_type})</option>`)
+          .join("");
+      } else {
+        systemSelect.innerHTML = '<option value="">Nenhum sistema cadastrado neste edifício</option>';
+      }
       floorSelect.innerHTML = '<option value="">Sem piso definido</option>' +
         floors.map((f) => `<option value="${f.id}">${escapeHtml(f.name)}</option>`).join("");
       zoneSelect.innerHTML = '<option value="">Sem setor definido</option>' +

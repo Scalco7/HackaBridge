@@ -276,7 +276,19 @@ def test_field_report_flow_employee_with_photo(
     doc = db_session.scalar(select(Document).where(Document.document_type == DocumentType.PHOTO_EVIDENCE))
     assert doc is not None
     assert doc.file_name == "extintor.png"
-    assert Path(doc.file_path).exists()
+    assert doc.file_path.startswith("anomalies/")
+    assert (tmp_path / doc.file_path).exists()
+
+    # Download da foto de evidência (attachment e inline)
+    dl_resp = client.get(f"/api/v1/documents/{doc.id}/download")
+    assert dl_resp.status_code == 200
+    assert dl_resp.content == fake_png
+    assert "attachment" in dl_resp.headers["content-disposition"]
+
+    inline_resp = client.get(f"/api/v1/documents/{doc.id}/download?inline=true")
+    assert inline_resp.status_code == 200
+    assert inline_resp.content == fake_png
+    assert "inline" in inline_resp.headers["content-disposition"]
 
     link = db_session.scalar(
         select(SafetyRecordDocument).where(

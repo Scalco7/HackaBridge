@@ -5,17 +5,17 @@
   const groupFilter = document.getElementById('historyGroupFilter');
   const reportBtn = document.getElementById('historyReportBtn');
 
-  const RS_LABELS = {
-    RS1: 'Inspeção / Auditoria',
-    RS2: 'Avaria em sistema',
-    RS3: 'Anomalia / Ocorrência',
-    RS4: 'Manutenção preventiva',
-    RS5: 'Manutenção / Resolução',
-    RS6: 'Alteração / Obra',
-    RS7: 'Incidente / Sinistro',
-    RS8: 'Formação',
-    RS9: 'Simulacro',
-    RS10: 'Outro registo',
+  const CATEGORY_LABELS = {
+    RS1: 'Inspeção',
+    RS2: 'Avaria',
+    RS3: 'Avaria',
+    RS4: 'Manutenção',
+    RS5: 'Manutenção',
+    RS6: 'Obra',
+    RS7: 'Ocorrência',
+    RS8: 'Bombeiros',
+    RS9: 'Formação',
+    RS10: 'Simulacro',
   };
 
   let allRecords = [];
@@ -28,7 +28,7 @@
   }
 
   function toneForGroup(group) {
-    if (group === 'RS2' || group === 'RS3' || group === 'RS7') return 'tone-critical';
+    if (group === 'RS2' || group === 'RS3' || group === 'RS7' || group === 'RS8') return 'tone-critical';
     if (group === 'RS4' || group === 'RS5') return 'tone-ok';
     if (group === 'RS1' || group === 'RS6') return 'tone-warning';
     return 'tone-neutral';
@@ -76,14 +76,14 @@
 
     listEl.innerHTML = filtered.map((rec) => {
       const tone = toneForGroup(rec.rs_group);
-      const groupLabel = RS_LABELS[rec.rs_group] || rec.rs_group;
+      const groupLabel = CATEGORY_LABELS[rec.rs_group] || 'Registo';
       const showDesc = rec.description && rec.description !== rec.title;
       const eqBreakdown = Array.isArray(rec.details?.equipments) && rec.details.equipments.length
         ? `<div class="history-obs"><strong>Equipamentos envolvidos:</strong><ul style="margin:6px 0 0;padding-left:18px;">${rec.details.equipments.map((eq) => `<li><code>${escapeHtml(eq.asset_code)}</code> (${escapeHtml(eq.equipment_type)}): ${escapeHtml(eq.description)}</li>`).join('')}</ul></div>`
         : '';
       return `
         <article class="history-row">
-          <span class="rs-badge ${tone}" title="${escapeHtml(groupLabel)}">${escapeHtml(rec.rs_group)}</span>
+          <span class="rs-badge ${tone}" title="${escapeHtml(groupLabel)}">${escapeHtml(groupLabel)}</span>
           <div class="history-body">
             <div class="history-top">
               <h2 class="history-title">${escapeHtml(rec.title)}</h2>

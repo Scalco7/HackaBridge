@@ -50,11 +50,16 @@ async def upload_document(
 
 
 @router.get("/{document_id}/download")
-def download_document(document_id: UUID, db: Session = Depends(get_db)) -> FileResponse:
-    doc = DocumentService(db).download(document_id)
+def download_document(
+    document_id: UUID,
+    inline: bool = False,
+    db: Session = Depends(get_db),
+) -> FileResponse:
+    doc, file_path = DocumentService(db).get_download_target(document_id)
     return FileResponse(
-        doc.file_path,
+        file_path,
         filename=doc.file_name,
         media_type=doc.mime_type,
+        content_disposition_type="inline" if inline else "attachment",
         headers={"X-Content-Type-Options": "nosniff"},
     )

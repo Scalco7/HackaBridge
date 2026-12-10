@@ -87,9 +87,7 @@ def test_service_persists_across_sessions(db_session, tmp_path, monkeypatch):
         assert doc.sha256_hash == hashlib.sha256(PDF).hexdigest()
         assert reopened.response(doc).summary == METADATA["summary"]
         assert first.id != second.id
-        from pathlib import Path
-
-        Path(doc.file_path).write_bytes(b"corrupt")
+        (tmp_path / doc.file_path).write_bytes(b"corrupt")
         with pytest.raises(AppException, match="integridade"):
             reopened.download(first.id)
         assert reopened.download(second.id).file_size_bytes == len(PDF + b"second")
@@ -137,3 +135,51 @@ def test_download_supports_anomaly_photos_subfolder(client, db_session, tmp_path
     resp = client.get(f"/api/v1/documents/{doc.id}/download")
     assert resp.status_code == 200
     assert resp.content == img_bytes
+
+
+def test_download_legacy_relative_and_cross_os_paths(client, db_session, tmp_path, monkeypatch):
+    monkeypatch.setattr(settings, "UPLOADS_DIR", str(tmp_path))
+    anomalies_dir = tmp_path / "anomalies"
+    anomalies_dir.mkdir(parents=True, exist_ok=True)
+    img_bytes = b"\xff\xd8\xff\xe0fake-jpeg-bytes"
+    (anomalies_dir / "legado.jpg").write_bytes(img_bytes)
+
+    from app.modules.documents.models import Document, DocumentType, ExtractionStatus
+    from app.modules.organizations.models import Entity
+
+    entity = Entity(name="Entidade Legado", tax_id="509111223")
+    db_session.add(entity)
+    db_session.flush()
+
+    for legacy_path in ("uploads/anomalies/legado.jpg", "/tmp/uploads/anomalies/legado.jpg"):
+        doc = Document(
+            entity_id=entity.id,
+            document_type=DocumentType.PHOTO_EVIDENCE,
+            title="Foto legado",
+            file_name="legado.jpg",
+            file_path=legacy_path,
+            mime_type="image/jpeg",
+            file_size_bytes=len(img_bytes),
+            sha256_hash=hashlib.sha256(img_bytes).hexdigest(),
+            extraction_status=ExtractionStatus.NOT_APPLICABLE,
+        )
+        db_session.add(doc)
+        db_session.commit()
+
+        resp = client.get(f"/api/v1/documents/{doc.id}/download")
+        assert resp.status_code == 200
+        assert resp.content == img_bytes
+
+        inline_resp = client.get(f"/api/v1/documents/{doc.id}/download?inline=true")
+        assert inline_resp.status_code == 200
+        assert "inline" in inline_resp.headers["content-disposition"]
+
+
+def test_local_storage_blocks_path_traversal(tmp_path):
+    from app.integrations.storage import LocalStorageBackend
+
+    storage = LocalStorageBackend(tmp_path)
+    with pytest.raises(ValueError):
+        storage.put("../fora.txt", b"dados")
+    with pytest.raises(FileNotFoundError):
+        storage.resolve_path("../fora.txt")

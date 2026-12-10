@@ -1,6 +1,7 @@
 """Camada de regras de negócio (Service) do módulo `safety_records`."""
 
 from datetime import datetime, time, timezone
+import uuid
 
 from sqlalchemy.orm import Session
 
@@ -9,11 +10,14 @@ from app.modules.equipments.models import Equipment
 from app.modules.safety_records.models import RSGroup
 from app.modules.safety_records.repository import SafetyRecordRepository
 from app.modules.safety_records.schemas import (
+    FirefighterTaskItem,
     RS5MaintenanceCreate,
     RS5MaintenanceResponse,
     RS7EquipmentItemResponse,
     RS7OccurrenceCreate,
     RS7OccurrenceResponse,
+    RS8FirefighterComplete,
+    RS8FirefighterCompleteResponse,
 )
 
 
@@ -25,7 +29,7 @@ class SafetyRecordService:
 
     def create_rs5_maintenance(self, payload: RS5MaintenanceCreate) -> RS5MaintenanceResponse:
         if not payload.equipment_ids and not payload.equipment_codes:
-            raise AppException("Selecione pelo menos um equipamento para registar a manutenção (RS 5).")
+            raise AppException("Selecione pelo menos um equipamento para registar a manutenção.")
 
         tech_doc = self.repository.get_document_by_id(payload.technical_report_document_id)
         if not tech_doc:
@@ -60,7 +64,7 @@ class SafetyRecordService:
 
         record_number = self.repository.next_record_number(building_id, RSGroup.RS5)
         kind_label = (
-            "Manutenção periódica" if payload.maintenance_kind == "periodic" else "Manutenção corretiva (resolução RS 3)"
+            "Manutenção periódica" if payload.maintenance_kind == "periodic" else "Manutenção corretiva"
         )
         codes_str = ", ".join(codes)
         title = f"{kind_label} — {codes_str}" if codes_str else kind_label
@@ -102,12 +106,12 @@ class SafetyRecordService:
             equipment_codes=codes,
             performed_at=payload.performed_at,
             provider_name=payload.provider_name.strip(),
-            message=f"Manutenção registada como {record.record_number} (RS 5).",
+            message=f"Manutenção registada com o protocolo {record.record_number}.",
         )
 
     def create_rs7_occurrence(self, payload: RS7OccurrenceCreate) -> RS7OccurrenceResponse:
         if not payload.equipments:
-            raise AppException("Associe pelo menos um equipamento à ocorrência (RS 7).")
+            raise AppException("Associe pelo menos um equipamento à ocorrência.")
 
         eq_ids = [item.equipment_id for item in payload.equipments]
         found_equipments = self.repository.get_equipments_by_ids(eq_ids)
@@ -153,7 +157,12 @@ class SafetyRecordService:
             )
 
         codes_str = ", ".join(dict.fromkeys(codes))
-        record = self.repository.create_rs7_record(
+        rs8_number = (
+            self.repository.next_record_number(building_id, RSGroup.RS8)
+            if payload.firefighters_called
+            else None
+        )
+        record, rs8_record = self.repository.create_rs7_record(
             entity_id=entity_id,
             building_id=building_id,
             record_number=record_number,
@@ -164,8 +173,20 @@ class SafetyRecordService:
             occurred_at=occurred_at,
             intervener_name=payload.intervener_name.strip() if payload.intervener_name else None,
             observations=payload.observations.strip() if payload.observations else None,
-            details={"equipments": details_equipments},
+            details={
+                "equipments": details_equipments,
+                "firefighters_called": payload.firefighters_called,
+            },
+            firefighters_called=payload.firefighters_called,
+            rs8_record_number=rs8_number,
         )
+
+        msg = f"Ocorrência registada ({record.record_number})."
+        if rs8_record:
+            msg = (
+                f"Ocorrência registada ({record.record_number}). "
+                "Tarefa criada para anexar o relatório de intervenção dos bombeiros."
+            )
 
         return RS7OccurrenceResponse(
             id=record.id,
@@ -173,6 +194,53 @@ class SafetyRecordService:
             rs_group=record.rs_group.value,
             title=record.title,
             occurred_at=record.occurred_at,
+            firefighters_called=payload.firefighters_called,
+            firefighter_task_id=rs8_record.id if rs8_record else None,
+            firefighter_task_record_number=rs8_record.record_number if rs8_record else None,
             equipments=equipment_entries,
-            message=f"Ocorrência registada como {record.record_number} (RS 7).",
+            message=msg,
+        )
+
+    def list_firefighter_tasks(self) -> list[FirefighterTaskItem]:
+        rows = self.repository.list_pending_firefighter_tasks()
+        return [
+            FirefighterTaskItem(
+                id=rec.id,
+                record_number=rec.record_number,
+                title=rec.title,
+                description=rec.description,
+                location=rec.location_text or rec.installation_name or "Edifício",
+                occurred_at=rec.occurred_at,
+                origin_occurrence_number=(rec.details or {}).get("origin_occurrence_number"),
+                status=rec.status.value,
+            )
+            for rec in rows
+        ]
+
+    def complete_firefighter_task(
+        self, record_id: uuid.UUID, payload: RS8FirefighterComplete
+    ) -> RS8FirefighterCompleteResponse:
+        record = self.repository.get_record_by_id(record_id)
+        if not record or record.rs_group != RSGroup.RS8:
+            raise NotFoundError("Tarefa de relatório dos bombeiros não encontrada.")
+
+        doc = self.repository.get_document_by_id(payload.firefighter_report_document_id)
+        if not doc:
+            raise NotFoundError("Relatório de intervenção dos bombeiros não encontrado no arquivo documental.")
+
+        updated = self.repository.complete_rs8_firefighter_task(
+            record,
+            document_id=doc.id,
+            report_reference=payload.report_reference.strip() if payload.report_reference else doc.document_reference,
+            ended_at=payload.ended_at,
+            observations=payload.observations.strip() if payload.observations else None,
+        )
+
+        return RS8FirefighterCompleteResponse(
+            id=updated.id,
+            record_number=updated.record_number,
+            rs_group=updated.rs_group.value,
+            status=updated.status.value,
+            document_id=doc.id,
+            message="Relatório de intervenção dos bombeiros registado com sucesso.",
         )

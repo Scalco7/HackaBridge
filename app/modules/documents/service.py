@@ -8,13 +8,14 @@ from uuid import UUID, uuid4
 
 from sqlalchemy.orm import Session
 
-from app.core.config import settings
 from app.core.exceptions import AppException, NotFoundError
+from app.integrations.storage import StorageBackend, get_storage_backend
 from app.modules.documents.models import Document, ExtractionStatus
 from app.modules.documents.repository import DocumentRepository
 from app.modules.documents.schemas import DocumentCreate, DocumentResponse
 
 MAX_BYTES = 15 * 1024 * 1024
+MAX_ANOMALY_PHOTO_BYTES = 10 * 1024 * 1024
 
 
 def retention_date(uploaded: date) -> date:
@@ -38,9 +39,35 @@ def validate_file(content: bytes) -> tuple[str, str]:
     return extension, mime
 
 
+def validate_image_file(content: bytes, content_type: str | None = None) -> tuple[str, str]:
+    """Valida fotos de evidência (JPEG, PNG, WebP ou HEIC/HEIF) por magic bytes."""
+    if not content:
+        raise AppException("A foto enviada está vazia.")
+    if len(content) > MAX_ANOMALY_PHOTO_BYTES:
+        raise AppException("A foto excede o limite de 10 MB.")
+    if content.startswith(b"\xff\xd8\xff"):
+        return ".jpg", "image/jpeg"
+    if content.startswith(b"\x89PNG\r\n\x1a\n"):
+        return ".png", "image/png"
+    if content[:4] == b"RIFF" and content[8:12] == b"WEBP":
+        return ".webp", "image/webp"
+    if len(content) >= 12 and content[4:8] == b"ftyp" and content[8:12] in {
+        b"heic",
+        b"heix",
+        b"hevc",
+        b"hevx",
+        b"mif1",
+        b"msf1",
+    }:
+        mime = (content_type or "image/heic").lower()
+        return ".heic", mime if mime.startswith("image/") else "image/heic"
+    raise AppException("Envie apenas arquivos de imagem válidos (JPG, PNG, WebP ou HEIC).")
+
+
 class DocumentService:
-    def __init__(self, db: Session) -> None:
+    def __init__(self, db: Session, storage: StorageBackend | None = None) -> None:
         self.repository = DocumentRepository(db)
+        self.storage: StorageBackend = storage or get_storage_backend()
 
     def response(self, doc: Document) -> DocumentResponse:
         metadata = doc.extracted_data or {}
@@ -67,12 +94,8 @@ class DocumentService:
         extension, mime = validate_file(content)
         if payload.issued_at > datetime.now(UTC).date():
             raise AppException("A data de emissão não pode estar no futuro.")
-        root = Path(settings.UPLOADS_DIR).resolve() / "documents"
-        root.mkdir(parents=True, exist_ok=True)
         doc_id = uuid4()
-        path = root / f"{doc_id}{extension}"
-        with path.open("xb") as file:
-            file.write(content)
+        stored = self.storage.put(f"documents/{doc_id}{extension}", content, exclusive=True)
         # Nenhuma operação de exclusão/substituição é exposta para documentos arquivados.
         doc = Document(
             id=doc_id,
@@ -81,10 +104,10 @@ class DocumentService:
             document_reference=payload.reference,
             issued_at=payload.issued_at,
             file_name=Path(filename.replace("\\", "/")).name[:255] or f"documento{extension}",
-            file_path=str(path),
+            file_path=stored.key,
             mime_type=mime,
-            file_size_bytes=len(content),
-            sha256_hash=hashlib.sha256(content).hexdigest(),
+            file_size_bytes=stored.size_bytes,
+            sha256_hash=stored.sha256_hash,
             extraction_status=ExtractionStatus.NOT_APPLICABLE,
             extracted_data={
                 "source": "manual",
@@ -100,14 +123,42 @@ class DocumentService:
         # Em falha de banco, preserva-se o original para recuperação (não confirmado à UI).
         return self.response(self.repository.save(doc))
 
-    def download(self, document_id: UUID) -> Document:
+    def store_anomaly_photo(
+        self,
+        *,
+        content: bytes,
+        filename: str | None = None,
+        content_type: str | None = None,
+    ) -> dict:
+        """Valida e armazena uma fotografia de evidência de anomalia usando o storage unificado."""
+        extension, mime = validate_image_file(content, content_type=content_type)
+        stored_key = f"anomalies/{uuid4().hex}{extension}"
+        stored = self.storage.put(stored_key, content, exclusive=True)
+        safe_name = (
+            Path((filename or f"foto{extension}").replace("\\", "/")).name[:255]
+            or f"foto{extension}"
+        )
+        return {
+            "file_name": safe_name,
+            "file_path": stored.key,
+            "mime_type": mime,
+            "file_size_bytes": stored.size_bytes,
+            "sha256_hash": stored.sha256_hash,
+        }
+
+    def get_download_target(self, document_id: UUID) -> tuple[Document, Path]:
+        """Localiza o documento, verifica existência no storage e valida integridade SHA-256."""
         doc = self.repository.get(document_id)
         if not doc:
             raise NotFoundError("Documento não encontrado.")
-        path = Path(doc.file_path).resolve()
-        uploads_root = Path(settings.UPLOADS_DIR).resolve()
-        if not path.is_relative_to(uploads_root) or not path.is_file():
-            raise NotFoundError("Original indisponível. Solicite recuperação do arquivo.")
+        try:
+            path = self.storage.resolve_path(doc.file_path)
+        except FileNotFoundError as exc:
+            raise NotFoundError("Original indisponível. Solicite recuperação do arquivo.") from exc
         if doc.sha256_hash and hashlib.sha256(path.read_bytes()).hexdigest() != doc.sha256_hash:
             raise AppException("Falha na verificação de integridade do original.", status_code=409)
+        return doc, path
+
+    def download(self, document_id: UUID) -> Document:
+        doc, _ = self.get_download_target(document_id)
         return doc

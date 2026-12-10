@@ -14,56 +14,31 @@
   />
   <link rel="stylesheet" href="/static/css/design-tokens.css?v=5" />
   <link rel="stylesheet" href="/static/css/layout.css?v=6" />
-  <link rel="stylesheet" href="/static/css/sidebar.css?v=5" />
+  <link rel="stylesheet" href="/static/css/sidebar.css?v=7" />
   <link rel="stylesheet" href="/static/css/alerts-bell.css?v=5" />
   <script src="https://unpkg.com/lucide@0.468.0/dist/umd/lucide.min.js"></script>
   {% block head_extra %}{% endblock %}
 </head>
 <body class="has-sidebar {% block body_class %}{% endblock %}">
-  <header class="modellame-topbar">
-    <div class="modellame-topbar-inner">
-      <div class="topbar-left-group">
-        <button
-          class="menu-toggle"
-          id="menuToggle"
-          type="button"
-          aria-label="Alternar barra lateral"
-          title="Recolher ou expandir menu"
-        >
-          <i data-lucide="menu" width="20" height="20"></i>
-        </button>
-        <a class="modellame-brand" href="/" aria-label="modellame — Início">
-          <img src="/static/images/brand/logo-big.png" alt="modellame" />
-        </a>
-        <div class="topbar-context">
-          <span class="topbar-context-label">{% block topbar_section_label %}EDIFÍCIO{% endblock %}</span>
-          <strong class="topbar-context-value" id="buildingName">{% block topbar_building_name %}Edifício Atlântico{% endblock %}</strong>
-        </div>
-      </div>
-      <div class="topbar-right-group">
-        {% block topbar_actions %}{% endblock %}
-        <div id="alertsBellMount"></div>
-        <div class="topbar-profile" id="profileButton" title="Gestor de Segurança">
-          <span class="topbar-profile-avatar" id="profileAvatar" aria-hidden="true">MS</span>
-          <span class="topbar-profile-name" id="profileName">Mariana Silva</span>
-        </div>
-      </div>
-    </div>
-  </header>
-
   <div class="dashboard-shell" id="dashboardShell">
     <aside class="side-menu" id="sideMenu" aria-label="Navegação principal">
       <div class="side-menu-header">
-        <span class="side-menu-title">Navegação</span>
+        <a class="side-brand" href="/" aria-label="SOTER — Início">
+          <img class="side-brand-icon" src="/static/images/brand/logo-big.png" alt="SOTER" />
+          <div class="side-brand-text">
+            <span class="side-brand-name">SOTER</span>
+            <strong class="side-brand-building" id="buildingName">{% block topbar_building_name %}Edifício Atlântico{% endblock %}</strong>
+          </div>
+        </a>
         <button
           class="side-collapse-btn"
           id="sideCollapseBtn"
           type="button"
-          aria-label="Diminuir ou aumentar barra lateral"
-          title="Diminuir / aumentar barra lateral"
+          aria-label="Recolher ou expandir barra lateral"
+          title="Recolher / expandir barra lateral"
         >
           <i data-lucide="panel-left-close" class="icon-collapse" width="16" height="16"></i>
-          <i data-lucide="panel-left-open" class="icon-expand" width="16" height="16"></i>
+          <img src="/static/images/brand/logo-big.png" alt="SOTER" class="icon-expand-logo" />
         </button>
       </div>
       <nav class="side-nav">
@@ -117,6 +92,32 @@
     <div class="side-backdrop" id="sideBackdrop" hidden></div>
 
     <div class="dashboard-main">
+      <header class="modellame-topbar">
+        <div class="modellame-topbar-inner">
+          <div class="topbar-left-group">
+            <button
+              class="menu-toggle"
+              id="menuToggle"
+              type="button"
+              aria-label="Abrir barra lateral"
+              title="Abrir menu"
+            >
+              <i data-lucide="menu" width="20" height="20"></i>
+            </button>
+            <div class="topbar-context">
+              <span class="topbar-context-label">{% block topbar_section_label %}EDIFÍCIO{% endblock %}</span>
+            </div>
+          </div>
+          <div class="topbar-right-group">
+            {% block topbar_actions %}{% endblock %}
+            <div id="alertsBellMount"></div>
+            <div class="topbar-profile" id="profileButton" title="Gestor de Segurança">
+              <span class="topbar-profile-avatar" id="profileAvatar" aria-hidden="true">MS</span>
+              <span class="topbar-profile-name" id="profileName">Mariana Silva</span>
+            </div>
+          </div>
+        </div>
+      </header>
       <main class="page {% block page_class %}{% endblock %}">
         {% block content %}{% endblock %}
       </main>

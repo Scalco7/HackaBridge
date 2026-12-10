@@ -387,7 +387,19 @@ function renderDetail(item) {
   const cls = statusClass(item.status);
   const nextDate = formatDate(item.next_due_date);
   const plans = item.plans?.length ? item.plans.map((plan) => `<div class="detail-line"><strong>${safe(plan.operation_name)}</strong><small>${safe(plan.status)} · ${safe(formatDate(plan.next_due_date))}</small></div>`).join('') : '<div class="detail-line">Nenhum plano de manutenção registado.</div>';
-  const records = item.records?.length ? item.records.map((record) => `<div class="detail-line"><strong>${safe(record.rs_group)} · ${safe(record.title)}</strong><small>${safe(record.record_number)} · ${safe(new Intl.DateTimeFormat('pt-BR').format(new Date(record.occurred_at)))} · ${safe(record.status)}</small></div>`).join('') : '<div class="detail-line">Nenhum registo associado.</div>';
+  const recordGroupLabel = (group) => ({
+    RS1: 'Inspeção',
+    RS2: 'Avaria',
+    RS3: 'Avaria',
+    RS4: 'Manutenção',
+    RS5: 'Manutenção',
+    RS6: 'Obra',
+    RS7: 'Ocorrência',
+    RS8: 'Bombeiros',
+    RS9: 'Formação',
+    RS10: 'Simulacro',
+  })[group] || 'Registo';
+  const records = item.records?.length ? item.records.map((record) => `<div class="detail-line"><strong>${safe(recordGroupLabel(record.rs_group))} · ${safe(record.title)}</strong><small>${safe(record.record_number)} · ${safe(new Intl.DateTimeFormat('pt-BR').format(new Date(record.occurred_at)))} · ${safe(record.status)}</small></div>`).join('') : '<div class="detail-line">Nenhum registo associado.</div>';
   panel.innerHTML = `<div class="panel-heading"><div><p class="eyebrow">DETALHAMENTO DO EQUIPAMENTO</p><h2>${safe(shortCode(item))}</h2></div><button type="button" class="refresh-button" id="refreshDetail" aria-label="Atualizar detalhes">↻</button></div><div class="detail-card"><code class="detail-code">${safe(item.asset_code)}</code><h3 class="detail-title">${safe(item.equipment_type)}</h3><p class="detail-meta">${safe(item.floor_name || '')}${item.zone_name ? ` · ${safe(item.zone_name)}` : ''}${item.location_description ? ` · ${safe(item.location_description)}` : ''}</p><div class="detail-status ${cls}"><i class="status-dot ${cls}"></i>${safe(item.status_label)}</div><p class="detail-meta">Última manutenção: ${safe(formatDate(item.last_maintenance_date))}<br>Próximo vencimento: ${safe(nextDate)}<br>Anomalias abertas: ${safe(item.open_anomalies_count)}</p></div><section class="detail-section"><h3>Planos e vencimentos</h3>${plans}</section><section class="detail-section"><h3>Registos recentes</h3>${records}</section>`;
   byId('refreshDetail').addEventListener('click', () => loadData({ manual: true }));
 }

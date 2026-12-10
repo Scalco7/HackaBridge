@@ -182,3 +182,81 @@ def test_create_rs7_occurrence_with_multiple_equipments_and_individual_descripti
     saved = next(item for item in rs7_list if item["record_number"] == body["record_number"])
     assert len(saved["details"]["equipments"]) == 2
     assert saved["details"]["equipments"][0]["description"].startswith("Descarregado parcialmente")
+
+
+def test_rs7_with_firefighters_creates_and_completes_rs8_task(
+    client: TestClient,
+    db_session: Session,
+    tmp_path,
+    monkeypatch,
+) -> None:
+    monkeypatch.setattr(settings, "UPLOADS_DIR", str(tmp_path))
+    eq1, _ = _seed_two_equipments(db_session)
+
+    occ_resp = client.post(
+        "/api/v1/safety-records/rs7",
+        json={
+            "title": "Fumo intenso na sala técnica",
+            "description": "Bombeiros acionados para verificação e ventilação.",
+            "location_text": "Piso 1 · Sala Técnica",
+            "firefighters_called": True,
+            "equipments": [
+                {
+                    "equipment_id": str(eq1.id),
+                    "description": "Utilizado preventivamente durante a ocorrência.",
+                }
+            ],
+        },
+    )
+    assert occ_resp.status_code == 201, occ_resp.text
+    occ_body = occ_resp.json()
+    assert occ_body["firefighters_called"] is True
+    assert occ_body["firefighter_task_id"] is not None
+    assert occ_body["firefighter_task_record_number"].startswith("RS8-")
+
+    # Tarefa aparece pendente na lista de tarefas dos bombeiros
+    tasks_resp = client.get("/api/v1/safety-records/firefighter-tasks")
+    assert tasks_resp.status_code == 200
+    tasks = tasks_resp.json()
+    assert len(tasks) == 1
+    assert tasks[0]["id"] == occ_body["firefighter_task_id"]
+
+    # Faz upload do relatório dos bombeiros e conclui a tarefa RS 8
+    ff_doc_id = _upload_doc(client, "FIREFIGHTER_REPORT", "Relatório Bombeiros Voluntários")
+    complete_resp = client.post(
+        f"/api/v1/safety-records/rs8/{occ_body['firefighter_task_id']}/complete",
+        json={
+            "firefighter_report_document_id": ff_doc_id,
+            "report_reference": "BVB-2026-099",
+            "observations": "Relatório arquivado conforme exigência legal.",
+        },
+    )
+    assert complete_resp.status_code == 200, complete_resp.text
+    assert complete_resp.json()["rs_group"] == "RS8"
+    assert complete_resp.json()["status"] == "VALIDATED"
+
+    # Não deve mais constar como pendente
+    tasks_after = client.get("/api/v1/safety-records/firefighter-tasks").json()
+    assert tasks_after == []
+
+    # Consta no relatório oficial RS 8
+    report = client.get("/api/v1/dashboard/report-data").json()
+    rs8_list = report["records_by_group"]["RS8"]
+    assert any(item["report_reference"] == "BVB-2026-099" for item in rs8_list)
+
+
+def test_user_facing_pages_omit_rs_jargon_and_include_firefighters_checkbox(
+    client: TestClient,
+) -> None:
+    dash_html = client.get("/").text
+    assert 'id="occurrenceFirefightersCalled"' in dash_html
+    assert 'id="firefighterReportDialog"' in dash_html
+    assert "RS 3" not in dash_html
+    assert "RS 5" not in dash_html
+    assert "RS 7" not in dash_html
+    assert "RS 8" not in dash_html
+
+    hist_html = client.get("/historico").text
+    assert "RS 3" not in hist_html
+    assert "RS 5" not in hist_html
+    assert "RS 1–RS 10" not in hist_html

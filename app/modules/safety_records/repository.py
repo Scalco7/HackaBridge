@@ -6,6 +6,7 @@ import uuid
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
+from app.modules.alerts.models import Alert, AlertStatus, AlertType
 from app.modules.documents.models import Document
 from app.modules.equipments.models import Equipment
 from app.modules.organizations.models import Building
@@ -14,10 +15,12 @@ from app.modules.safety_records.models import (
     EquipmentDocument,
     InterventionResult,
     MaintenanceIntervention,
+    RecordLinkType,
     RSGroup,
     RecordStatus,
     SafetyRecord,
     SafetyRecordDocument,
+    SafetyRecordLink,
 )
 
 
@@ -167,7 +170,9 @@ class SafetyRecordRepository:
         intervener_name: str | None,
         observations: str | None,
         details: dict,
-    ) -> SafetyRecord:
+        firefighters_called: bool = False,
+        rs8_record_number: str | None = None,
+    ) -> tuple[SafetyRecord, SafetyRecord | None]:
         record = SafetyRecord(
             entity_id=entity_id,
             building_id=building_id,
@@ -186,6 +191,111 @@ class SafetyRecordRepository:
             details=details,
         )
         self.db.add(record)
+        self.db.flush()
+
+        rs8_record: SafetyRecord | None = None
+        if firefighters_called and rs8_record_number:
+            rs8_record = SafetyRecord(
+                entity_id=entity_id,
+                building_id=building_id,
+                rs_group=RSGroup.RS8,
+                record_number=rs8_record_number,
+                report_reference=None,
+                installation_name=installation_name,
+                title=f"Laudo dos bombeiros — {title}"[:200],
+                description=(
+                    f"Pendente anexar relatório de intervenção dos bombeiros referente à ocorrência: {title}."
+                ),
+                location_text=location_text,
+                occurred_at=occurred_at,
+                started_at=occurred_at,
+                intervener_name=intervener_name,
+                intervener_role="Bombeiros / Emergência",
+                status=RecordStatus.OPEN,
+                details={
+                    "origin_occurrence_id": str(record.id),
+                    "origin_occurrence_number": record.record_number,
+                    "pending_firefighter_report": True,
+                },
+            )
+            self.db.add(rs8_record)
+            self.db.flush()
+
+            self.db.add(
+                SafetyRecordLink(
+                    source_record_id=rs8_record.id,
+                    target_record_id=record.id,
+                    relation_type=RecordLinkType.ORIGINATED_FROM,
+                    notes="Acionamento de bombeiros na ocorrência",
+                )
+            )
+            self.db.add(
+                Alert(
+                    entity_id=entity_id,
+                    building_id=building_id,
+                    alert_type=AlertType.MISSING_INFO,
+                    status=AlertStatus.ACTIVE,
+                    message=f"Anexar relatório de intervenção dos bombeiros — {title}",
+                    triggered_at=occurred_at,
+                )
+            )
+
+        self.db.commit()
+        self.db.refresh(record)
+        if rs8_record:
+            self.db.refresh(rs8_record)
+        return record, rs8_record
+
+    def list_pending_firefighter_tasks(self) -> list[SafetyRecord]:
+        stmt = (
+            select(SafetyRecord)
+            .where(
+                SafetyRecord.rs_group == RSGroup.RS8,
+                SafetyRecord.status == RecordStatus.OPEN,
+            )
+            .order_by(SafetyRecord.occurred_at.desc())
+        )
+        return list(self.db.scalars(stmt).all())
+
+    def get_record_by_id(self, record_id: uuid.UUID) -> SafetyRecord | None:
+        return self.db.get(SafetyRecord, record_id)
+
+    def complete_rs8_firefighter_task(
+        self,
+        record: SafetyRecord,
+        *,
+        document_id: uuid.UUID,
+        report_reference: str | None,
+        ended_at: datetime | None,
+        observations: str | None,
+    ) -> SafetyRecord:
+        if report_reference:
+            record.report_reference = report_reference
+        if ended_at:
+            record.ended_at = ended_at
+        if observations:
+            record.observations = observations
+        record.status = RecordStatus.VALIDATED
+        details = dict(record.details or {})
+        details["pending_firefighter_report"] = False
+        details["firefighter_report_document_id"] = str(document_id)
+        record.details = details
+
+        existing_link = self.db.scalar(
+            select(SafetyRecordDocument).where(
+                SafetyRecordDocument.safety_record_id == record.id,
+                SafetyRecordDocument.document_id == document_id,
+            )
+        )
+        if not existing_link:
+            self.db.add(
+                SafetyRecordDocument(
+                    safety_record_id=record.id,
+                    document_id=document_id,
+                    role=DocumentRole.PRIMARY_REPORT,
+                )
+            )
+
         self.db.commit()
         self.db.refresh(record)
         return record

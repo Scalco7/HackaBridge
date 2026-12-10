@@ -1,8 +1,16 @@
 async function getDashboardData() {
-  // Integração: GET /api/v1/buildings/current/dashboard
-  const response = await fetch('/api/v1/dashboard/data');
-  if (!response.ok) throw new Error('Falha ao carregar dados');
-  return response.json();
+  const [dashRes, ffRes] = await Promise.all([
+    fetch('/api/v1/dashboard/data'),
+    fetch('/api/v1/safety-records/firefighter-tasks').catch(() => null),
+  ]);
+  if (!dashRes.ok) throw new Error('Falha ao carregar dados');
+  const dash = await dashRes.json();
+  let firefighterTasks = [];
+  if (ffRes && ffRes.ok) {
+    const list = await ffRes.json();
+    firefighterTasks = Array.isArray(list) ? list : [];
+  }
+  return { ...dash, firefighterTasks };
 }
 
 const dashboard = document.querySelector('#dashboard');
@@ -134,9 +142,46 @@ function renderDashboard() {
       </div>
     </section>`;
 
+  const ffTasks = Array.isArray(data.firefighterTasks) ? data.firefighterTasks : [];
+  const firefighterSection = ffTasks.length
+    ? `<section class="equipment-section red">
+        <div class="equipment-heading">
+          <div>
+            <h2><i data-lucide="flame" class="section-status-icon" width="18" height="18"></i>Laudos dos bombeiros pendentes <small>${ffTasks.length}</small></h2>
+            <p>Ocorrências com acionamento dos bombeiros que aguardam o anexo do relatório de intervenção.</p>
+          </div>
+        </div>
+        <div class="equipment-grid">
+          ${ffTasks.map((task) => {
+            const when = task.occurred_at ? new Date(task.occurred_at).toLocaleDateString('pt-PT') : '';
+            return `
+              <article class="equipment-card expanded" aria-expanded="true">
+                <div class="card-top">
+                  <div class="card-top-left"><code>${safe(task.origin_occurrence_number || task.record_number)}</code></div>
+                </div>
+                <h3>${safe(task.title)}</h3>
+                <p class="card-compact-meta">${safe(task.location)}${when ? ` · ${safe(when)}` : ''}</p>
+                <div class="card-expand-wrap">
+                  <div class="card-expand-inner">
+                    <div class="card-expand-body">
+                      <p class="card-detail">${safe(task.description || 'Anexar relatório de intervenção dos bombeiros.')}</p>
+                      <div class="card-bottom">
+                        <span class="state-label"><i data-lucide="file-warning" width="12" height="12"></i>Laudo pendente</span>
+                        <button class="text-button btn-with-icon" type="button" data-firefighter-task="${safe(task.id)}"><span>Registar laudo</span><i data-lucide="arrow-right" width="13" height="13"></i></button>
+                      </div>
+                    </div>
+                  </div>
+                </div>
+              </article>`;
+          }).join('')}
+        </div>
+      </section>`
+    : '';
+
   dashboard.innerHTML = '<div class="equipment-board">' +
-    section(urgent, 'red', 'Precisa de atenção', 'Avarias por resolver (RS 3), por ordem de urgência. Clique num cartão para expandir.', { id: 'resolveSelected', label: 'Tratar selecionadas' }) +
-    section(data.maintenance, 'amber', 'Planear manutenção', 'Antecedência de 2 meses para organizar a intervenção periódica (RS 5). Clique para ver detalhes.', { id: 'maintainSelected', label: 'Registar selecionadas' }) +
+    firefighterSection +
+    section(urgent, 'red', 'Precisa de atenção', 'Avarias por resolver, por ordem de urgência. Clique num cartão para expandir.', { id: 'resolveSelected', label: 'Tratar selecionadas' }) +
+    section(data.maintenance, 'amber', 'Planear manutenção', 'Antecedência de 2 meses para organizar a intervenção periódica. Clique para ver detalhes.', { id: 'maintainSelected', label: 'Registar selecionadas' }) +
     section(healthy, 'green', 'Tudo em dia', 'Sem intervenção necessária neste momento.') + '</div>';
 
   dashboard.querySelectorAll('[data-expand-card]').forEach((card) => {
@@ -159,6 +204,7 @@ function renderDashboard() {
 
   dashboard.querySelectorAll('[data-resolve]').forEach(button => button.onclick = (e) => { e.stopPropagation(); openResolution([button.dataset.resolve]); });
   dashboard.querySelectorAll('[data-maintain]').forEach(button => button.onclick = (e) => { e.stopPropagation(); openMaintenance([button.dataset.maintain]); });
+  dashboard.querySelectorAll('[data-firefighter-task]').forEach(button => button.onclick = (e) => { e.stopPropagation(); openFirefighterReportModal(button.dataset.firefighterTask); });
   const resolve = document.querySelector('#resolveSelected');
   if (resolve) resolve.onclick = () => openResolution([...dashboard.querySelectorAll('[data-incident-select]:checked')].map(node => node.dataset.incidentSelect));
   const maintain = document.querySelector('#maintainSelected');
@@ -225,14 +271,14 @@ async function openInterventionForm(ids, mode) {
   const todayIso = new Date().toISOString().slice(0, 10);
 
   const eyebrowLabel = isIncident
-    ? `REGISTO DE RESOLUÇÃO (RS 3 → RS 5) · ${selected.length} ITEM(S)`
+    ? `REGISTO DE RESOLUÇÃO · ${selected.length} ITEM(S)`
     : isPeriodic
-      ? 'FINALIZAR MANUTENÇÃO PERIÓDICA · RS 5'
-      : `REGISTO DE MANUTENÇÃO PERIÓDICA (RS 5) · ${selected.length} ITEM(S)`;
+      ? 'FINALIZAR MANUTENÇÃO PERIÓDICA'
+      : `REGISTO DE MANUTENÇÃO PERIÓDICA · ${selected.length} ITEM(S)`;
 
   const headingTitle = isIncident
     ? 'Registar resolução e documentos obrigatórios'
-    : 'Finalizar manutenção periódica (RS 5)';
+    : 'Finalizar manutenção periódica';
 
   let equipmentSelectionHtml = '';
   if (isPeriodic) {
@@ -291,7 +337,7 @@ async function openInterventionForm(ids, mode) {
       <p class="eyebrow">${eyebrowLabel}</p>
       <h1>${headingTitle}</h1>
       <p class="form-intro">
-        Para conformidade SCIE (RS 5), toda a manutenção periódica ou corretiva exige o <strong>Laudo Técnico / Relatório de Manutenção</strong> e a <strong>Declaração / Termo de Responsabilidade</strong> arquivados.
+        Para conformidade de segurança, toda a manutenção periódica ou corretiva exige o <strong>Laudo Técnico / Relatório de Manutenção</strong> e a <strong>Declaração / Termo de Responsabilidade</strong> arquivados.
       </p>
       <div id="resolveError" class="form-error-inline" hidden role="alert"></div>
       <form id="resolveForm">
@@ -351,11 +397,11 @@ async function openInterventionForm(ids, mode) {
           </label>
         </div>
         <label>Observações adicionais <span class="optional">(opcional)</span>
-          <textarea name="notes" rows="2" placeholder="Notas complementares para o registo RS 5..."></textarea>
+          <textarea name="notes" rows="2" placeholder="Notas complementares sobre a manutenção..."></textarea>
         </label>
         <div class="form-actions">
           <button class="btn-secondary" type="button" id="cancelResolution">Cancelar</button>
-          <button class="btn-primary" type="submit" id="saveResolutionBtn">Guardar manutenção (RS 5)</button>
+          <button class="btn-primary" type="submit" id="saveResolutionBtn">Guardar manutenção</button>
         </div>
       </form>
     </div>`;
@@ -419,7 +465,7 @@ async function openInterventionForm(ids, mode) {
       ].filter(Boolean);
 
       if (!equipmentIds.length && !equipmentCodes.length) {
-        errorEl.textContent = 'Selecione pelo menos um equipamento para finalizar a manutenção periódica (RS 5).';
+        errorEl.textContent = 'Selecione pelo menos um equipamento para finalizar a manutenção periódica.';
         errorEl.hidden = false;
         errorEl.scrollIntoView({ behavior: 'smooth', block: 'center' });
         return;
@@ -455,7 +501,7 @@ async function openInterventionForm(ids, mode) {
     const eqCodesStr = equipmentCodes.join(', ');
 
     saveBtn.disabled = true;
-    saveBtn.textContent = 'A guardar RS 5 e documentos…';
+    saveBtn.textContent = 'A guardar manutenção e documentos…';
 
     try {
       let savedTech = techReports.find((d) => d.id === existingTechId) || null;
@@ -506,7 +552,7 @@ async function openInterventionForm(ids, mode) {
       });
       const rs5Body = await rs5Res.json();
       if (!rs5Res.ok) {
-        throw new Error(rs5Body.error?.message || 'Erro ao registar a manutenção RS 5.');
+        throw new Error(rs5Body.error?.message || 'Erro ao registar a manutenção.');
       }
 
       if (isIncident) {
@@ -533,11 +579,11 @@ async function openInterventionForm(ids, mode) {
       closeResolution();
       notify(`${rs5Body.message} Documentos arquivados.`);
     } catch (err) {
-      errorEl.textContent = err.message || 'Erro ao guardar a manutenção RS 5.';
+      errorEl.textContent = err.message || 'Erro ao guardar a manutenção.';
       errorEl.hidden = false;
     } finally {
       saveBtn.disabled = false;
-      saveBtn.textContent = 'Guardar manutenção (RS 5)';
+      saveBtn.textContent = 'Guardar manutenção';
     }
   };
   window.scrollTo(0, 0);
@@ -615,14 +661,14 @@ if (newReportForm) {
     const reporterName = String(fields.get('reporter_name') || '').trim() || data?.manager || 'Gestor de Segurança';
 
     if (!token) {
-      newReportError.textContent = 'Selecione o equipamento afetado para criar o registo RS 3.';
+      newReportError.textContent = 'Selecione o equipamento afetado para registar a anomalia.';
       newReportError.hidden = false;
       return;
     }
 
     const eq = availableEquipments.find((item) => item.public_token === token);
     saveBtn.disabled = true;
-    saveBtn.textContent = 'A criar RS 3…';
+    saveBtn.textContent = 'A registar anomalia…';
 
     try {
       const response = await fetch(`/api/v1/equipments/public/${encodeURIComponent(token)}/report`, {
@@ -637,7 +683,7 @@ if (newReportForm) {
       });
       const result = await response.json();
       if (!response.ok) {
-        throw new Error(result.error?.message || 'Não foi possível criar a anomalia RS 3.');
+        throw new Error(result.error?.message || 'Não foi possível registar a anomalia.');
       }
 
       const todayLabel = new Date().toLocaleDateString('pt-PT', { day: '2-digit', month: 'short', year: 'numeric' });
@@ -660,13 +706,13 @@ if (newReportForm) {
 
       newReportDialog.close();
       newReportForm.reset();
-      notify(`Anomalia RS 3 registada (${result.record_number}) — ticket de manutenção adicionado.`);
+      notify(`Anomalia registada (${result.record_number}) — pedido de manutenção adicionado.`);
     } catch (err) {
-      newReportError.textContent = err.message || 'Erro ao registar a anomalia RS 3.';
+      newReportError.textContent = err.message || 'Erro ao registar a anomalia.';
       newReportError.hidden = false;
     } finally {
       saveBtn.disabled = false;
-      saveBtn.textContent = 'Criar RS 3 e abrir ticket';
+      saveBtn.textContent = 'Registar anomalia';
     }
   };
 }
@@ -787,16 +833,17 @@ if (occurrenceForm) {
     }
 
     if (!equipmentsPayload.length) {
-      occurrenceError.textContent = 'Associe pelo menos um equipamento à ocorrência RS 7.';
+      occurrenceError.textContent = 'Associe pelo menos um equipamento à ocorrência.';
       occurrenceError.hidden = false;
       return;
     }
 
     const dtValue = String(fields.get('occurred_at') || '').trim();
     const occurredAtIso = dtValue ? new Date(dtValue).toISOString() : null;
+    const firefightersCalled = Boolean(fields.get('firefighters_called'));
 
     saveBtn.disabled = true;
-    saveBtn.textContent = 'A guardar RS 7…';
+    saveBtn.textContent = 'A guardar ocorrência…';
 
     try {
       const res = await fetch('/api/v1/safety-records/rs7', {
@@ -809,23 +856,129 @@ if (occurrenceForm) {
           location_text: String(fields.get('location_text') || '').trim() || null,
           intervener_name: String(fields.get('intervener_name') || '').trim() || null,
           observations: String(fields.get('observations') || '').trim() || null,
+          firefighters_called: firefightersCalled,
           equipments: equipmentsPayload,
         }),
       });
       const result = await res.json();
       if (!res.ok) {
-        throw new Error(result.error?.message || 'Não foi possível guardar a ocorrência RS 7.');
+        throw new Error(result.error?.message || 'Não foi possível guardar a ocorrência.');
+      }
+
+      if (result.firefighter_task_id && data) {
+        const ffRes = await fetch('/api/v1/safety-records/firefighter-tasks').catch(() => null);
+        if (ffRes && ffRes.ok) {
+          data.firefighterTasks = await ffRes.json();
+          renderDashboard();
+        }
       }
 
       occurrenceDialog.close();
       occurrenceForm.reset();
-      notify(`${result.message} (${result.equipments.length} equipamento(s) associado(s)).`);
+      notify(result.message || `Ocorrência registada (${result.equipments.length} equipamento(s) associado(s)).`);
     } catch (err) {
-      occurrenceError.textContent = err.message || 'Erro ao registar a ocorrência RS 7.';
+      occurrenceError.textContent = err.message || 'Erro ao registar a ocorrência.';
       occurrenceError.hidden = false;
     } finally {
       saveBtn.disabled = false;
-      saveBtn.textContent = 'Guardar ocorrência (RS 7)';
+      saveBtn.textContent = 'Guardar ocorrência';
+    }
+  };
+}
+
+// --- Modal 4: Concluir tarefa de laudo dos bombeiros ---
+const firefighterReportDialog = document.querySelector('#firefighterReportDialog');
+const firefighterReportForm = document.querySelector('#firefighterReportForm');
+const firefighterTaskIdInput = document.querySelector('#firefighterTaskId');
+const firefighterTaskSummary = document.querySelector('#firefighterTaskSummary');
+const firefighterIssuedAtInput = document.querySelector('#firefighterIssuedAt');
+const firefighterReportError = document.querySelector('#firefighterReportError');
+const closeFirefighterReportBtn = document.querySelector('#closeFirefighterReport');
+
+function openFirefighterReportModal(taskId) {
+  if (!firefighterReportDialog || !firefighterReportForm) return;
+  const task = (data?.firefighterTasks || []).find((t) => t.id === taskId);
+  firefighterReportError.hidden = true;
+  firefighterReportForm.reset();
+  if (firefighterTaskIdInput) firefighterTaskIdInput.value = taskId;
+  const todayIso = new Date().toISOString().slice(0, 10);
+  if (firefighterIssuedAtInput) {
+    firefighterIssuedAtInput.value = todayIso;
+    firefighterIssuedAtInput.max = todayIso;
+  }
+  if (firefighterTaskSummary && task) {
+    firefighterTaskSummary.textContent = `Anexe o relatório de intervenção dos bombeiros referente a: ${task.title}.`;
+  }
+  firefighterReportDialog.showModal();
+}
+
+if (closeFirefighterReportBtn && firefighterReportDialog) {
+  closeFirefighterReportBtn.onclick = () => firefighterReportDialog.close();
+}
+
+if (firefighterReportForm) {
+  firefighterReportForm.onsubmit = async (event) => {
+    event.preventDefault();
+    firefighterReportError.hidden = true;
+    const saveBtn = document.querySelector('#saveFirefighterReport');
+    const fields = new FormData(firefighterReportForm);
+    const taskId = String(fields.get('task_id') || '').trim();
+    const file = fields.get('firefighter_file');
+    const issuedAt = String(fields.get('issued_at') || new Date().toISOString().slice(0, 10));
+    const issuer = String(fields.get('issuer') || 'Bombeiros Voluntários').trim();
+    const reference = String(fields.get('report_reference') || '').trim();
+    const observations = String(fields.get('observations') || '').trim();
+
+    if (!file || !file.size) {
+      firefighterReportError.textContent = 'Anexe o ficheiro do relatório de intervenção dos bombeiros.';
+      firefighterReportError.hidden = false;
+      return;
+    }
+
+    const task = (data?.firefighterTasks || []).find((t) => t.id === taskId);
+    saveBtn.disabled = true;
+    saveBtn.textContent = 'A guardar laudo…';
+
+    try {
+      const savedDoc = await uploadMandatoryDocument({
+        file,
+        documentType: 'FIREFIGHTER_REPORT',
+        title: task ? task.title : 'Relatório de intervenção dos bombeiros',
+        issuedAt,
+        issuer,
+        reference,
+        equipmentCodes: '',
+        summary: observations || task?.description || 'Relatório de intervenção dos bombeiros.',
+      });
+
+      const res = await fetch(`/api/v1/safety-records/rs8/${encodeURIComponent(taskId)}/complete`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          firefighter_report_document_id: savedDoc.id,
+          report_reference: reference || null,
+          observations: observations || null,
+        }),
+      });
+      const result = await res.json();
+      if (!res.ok) {
+        throw new Error(result.error?.message || 'Não foi possível concluir o registo do laudo dos bombeiros.');
+      }
+
+      if (data && Array.isArray(data.firefighterTasks)) {
+        data.firefighterTasks = data.firefighterTasks.filter((t) => t.id !== taskId);
+        renderDashboard();
+      }
+
+      firefighterReportDialog.close();
+      firefighterReportForm.reset();
+      notify(result.message || 'Relatório de intervenção dos bombeiros registado com sucesso.');
+    } catch (err) {
+      firefighterReportError.textContent = err.message || 'Erro ao guardar o laudo dos bombeiros.';
+      firefighterReportError.hidden = false;
+    } finally {
+      saveBtn.disabled = false;
+      saveBtn.textContent = 'Guardar laudo dos bombeiros';
     }
   };
 }

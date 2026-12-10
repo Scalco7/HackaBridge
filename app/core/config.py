@@ -7,6 +7,7 @@ from pathlib import Path
 from pydantic import SecretStr, field_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
+_PROJECT_ROOT = Path(__file__).resolve().parents[2]
 _IS_VERCEL = bool(os.getenv("VERCEL"))
 _DEFAULT_DATABASE_URL = "sqlite:////tmp/soter.db" if _IS_VERCEL else "sqlite:///./soter.db"
 _DEFAULT_UPLOADS_DIR = "/tmp/uploads" if _IS_VERCEL else "uploads"
@@ -48,7 +49,16 @@ class Settings(BaseSettings):
         return value
 
     DATABASE_URL: str = _DEFAULT_DATABASE_URL
+    STORAGE_BACKEND: str = "local"
     UPLOADS_DIR: str = _DEFAULT_UPLOADS_DIR
+
+    @property
+    def resolved_uploads_dir(self) -> Path:
+        """Resolve `UPLOADS_DIR` ancorado na raiz do projeto quando relativo."""
+        path = Path(self.UPLOADS_DIR)
+        if path.is_absolute():
+            return path.resolve()
+        return (_PROJECT_ROOT / path).resolve()
     GEMINI_API_KEY: SecretStr | None = None
     GEMINI_MODEL: str = "gemini-3.5-flash-lite"
 

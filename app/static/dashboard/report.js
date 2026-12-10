@@ -401,6 +401,7 @@ function buildSafetyReportHtml(reportPayload) {
   const types = {
     TECHNICAL_REPORT: 'Laudo técnico / Relatório de manutenção',
     RESPONSIBILITY_TERM: 'Declaração / Termo de responsabilidade',
+    FIREFIGHTER_REPORT: 'Relatório de intervenção dos bombeiros',
     INSPECTION_REPORT: 'Relatório de inspeção',
     PHOTO_EVIDENCE: 'Fotografia de evidência',
     CERTIFICATE: 'Certificado',
@@ -464,8 +465,9 @@ function buildSafetyReportHtml(reportPayload) {
         ? 'Anexo B · Declaração de Responsabilidade'
         : 'Anexo Documental';
     const downloadUrl = `${location.origin}/api/v1/documents/${encodeURIComponent(doc.id)}/download`;
+    const inlineUrl = `${downloadUrl}?inline=true`;
     const mediaHtml = isImageFile(doc.file_name)
-      ? `<div class="doc-media-preview"><img src="${downloadUrl}" alt="${esc(doc.title)}" /></div>`
+      ? `<div class="doc-media-preview"><img src="${inlineUrl}" alt="${esc(doc.title)}" /></div>`
       : `<p class="doc-pdf-link"><a href="${downloadUrl}" target="_blank" rel="noopener">Abrir / Descarregar documento original (PDF): ${esc(doc.file_name)}</a></p>`;
 
     sheets.push({

@@ -34,7 +34,7 @@ body.dashboard-layout .menu-toggle:hover {
 
 .dashboard-shell {
   display: flex;
-  min-height: calc(100vh - 68px);
+  min-height: 100vh;
   width: 100%;
   background: #f4f5f7;
 }
@@ -190,12 +190,14 @@ body.dashboard-layout .dashboard-shell.sidebar-collapsed .side-collapse-btn .ico
   display: inline-flex;
 }
 
-/* Área principal centralizada */
+/* Área principal em coluna (header + conteúdo) */
 .dashboard-main {
   flex: 1;
   min-width: 0;
   display: flex;
-  justify-content: center;
+  flex-direction: column;
+  align-items: stretch;
+  justify-content: flex-start;
 }
 
 :root body.dashboard-layout .page {

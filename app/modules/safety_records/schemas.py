@@ -60,6 +60,10 @@ class RS7OccurrenceCreate(BaseModel):
     location_text: str | None = Field(default=None, max_length=255)
     intervener_name: str | None = Field(default=None, max_length=150)
     observations: str | None = Field(default=None, max_length=2000)
+    firefighters_called: bool = Field(
+        default=False,
+        description="Indica se foi necessário acionar os bombeiros ou outra emergência (gera tarefa RS 8).",
+    )
     equipments: list[RS7EquipmentItem] = Field(..., min_length=1)
 
 
@@ -80,5 +84,41 @@ class RS7OccurrenceResponse(BaseModel):
     rs_group: str
     title: str
     occurred_at: datetime
+    firefighters_called: bool = False
+    firefighter_task_id: uuid.UUID | None = None
+    firefighter_task_record_number: str | None = None
     equipments: list[RS7EquipmentItemResponse]
+    message: str
+
+
+class FirefighterTaskItem(BaseModel):
+    """Tarefa pendente de registo do relatório de intervenção dos bombeiros (RS 8)."""
+
+    id: uuid.UUID
+    record_number: str
+    title: str
+    description: str | None = None
+    location: str
+    occurred_at: datetime
+    origin_occurrence_number: str | None = None
+    status: str
+
+
+class RS8FirefighterComplete(BaseModel):
+    """Payload para concluir a tarefa pendente de laudo dos bombeiros (RS 8)."""
+
+    firefighter_report_document_id: uuid.UUID
+    report_reference: str | None = Field(default=None, max_length=120)
+    ended_at: datetime | None = None
+    observations: str | None = Field(default=None, max_length=2000)
+
+
+class RS8FirefighterCompleteResponse(BaseModel):
+    """Resposta após anexar o relatório dos bombeiros e concluir o registo RS 8."""
+
+    id: uuid.UUID
+    record_number: str
+    rs_group: str
+    status: str
+    document_id: uuid.UUID
     message: str

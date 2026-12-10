@@ -6,7 +6,7 @@
 
 {% block head_extra %}
   <link rel="stylesheet" href="/static/dashboard/styles.css?v=7" />
-  <link rel="stylesheet" href="/static/dashboard/cards.css?v=7" />
+  <link rel="stylesheet" href="/static/dashboard/cards.css?v=8" />
   <link rel="stylesheet" href="/static/dashboard/documents.css?v=7" />
 {% endblock %}
 
@@ -81,17 +81,17 @@
 {% endblock %}
 
 {% block modals %}
-  <!-- Modal 1: Registar Anomalia (RS 3) -> cria ticket de manutenção -->
+  <!-- Modal 1: Registar Anomalia -> cria pedido de manutenção -->
   <dialog id="newReportDialog" aria-labelledby="newReportTitle">
     <form id="newReportForm">
       <div class="document-dialog-heading">
         <div>
-          <span class="dialog-eyebrow">REGISTO DE ANOMALIA · RS 3</span>
-          <h2 id="newReportTitle">Registar anomalia e abrir ticket</h2>
+          <span class="dialog-eyebrow">REGISTO DE ANOMALIA</span>
+          <h2 id="newReportTitle">Registar anomalia e abrir pedido</h2>
         </div>
         <button type="button" id="closeNewReport" class="btn-secondary" aria-label="Fechar formulário">Fechar</button>
       </div>
-      <p>Registe uma anomalia num equipamento ou sistema de segurança (RS 3). Será criado automaticamente um ticket pendente de manutenção.</p>
+      <p>Registe uma anomalia num equipamento ou sistema de segurança. Será criado automaticamente um pedido pendente de manutenção.</p>
       <label>Equipamento afetado *
         <select name="equipment_token" id="newReportEquipment" required>
           <option value="">A carregar equipamentos…</option>
@@ -118,22 +118,22 @@
       </label>
       <p id="newReportError" class="form-error-inline" role="alert" hidden></p>
       <div class="form-actions">
-        <button type="submit" class="btn-primary" id="saveNewReport">Criar RS 3 e abrir ticket</button>
+        <button type="submit" class="btn-primary" id="saveNewReport">Registar anomalia</button>
       </div>
     </form>
   </dialog>
 
-  <!-- Modal 3: Registar Ocorrência (RS 7) com 1 ou mais equipamentos + descrição por equipamento -->
+  <!-- Modal 3: Registar Ocorrência com 1 ou mais equipamentos + descrição por equipamento -->
   <dialog id="occurrenceDialog" aria-labelledby="occurrenceTitle">
     <form id="occurrenceForm">
       <div class="document-dialog-heading">
         <div>
-          <span class="dialog-eyebrow">RELATÓRIO DE OCORRÊNCIA · RS 7</span>
-          <h2 id="occurrenceTitle">Registar ocorrência SCIE</h2>
+          <span class="dialog-eyebrow">REGISTO DE OCORRÊNCIA</span>
+          <h2 id="occurrenceTitle">Registar ocorrência de segurança</h2>
         </div>
         <button type="button" id="closeOccurrence" class="btn-secondary" aria-label="Fechar formulário">Fechar</button>
       </div>
-      <p>Registe uma ocorrência relacionada com segurança contra incêndio (RS 7) e associe um ou mais equipamentos envolvidos com a respetiva descrição.</p>
+      <p>Registe uma ocorrência relacionada com segurança contra incêndio e associe um ou mais equipamentos envolvidos com a respetiva descrição.</p>
 
       <label>Título da ocorrência *
         <input name="title" maxlength="200" required placeholder="Ex.: Acionamento de alarme no Piso 1 ou utilização de extintor" />
@@ -166,6 +166,14 @@
         <div id="occurrenceEquipmentsList" class="occurrence-equipments-list"></div>
       </div>
 
+      <label class="firefighter-check-box" style="display:flex;align-items:flex-start;gap:10px;padding:12px 14px;border:1px solid #d5d7d9;border-radius:6px;background:#f8f9fa;cursor:pointer;">
+        <input type="checkbox" name="firefighters_called" id="occurrenceFirefightersCalled" style="width:18px;height:18px;margin-top:2px;accent-color:#222;flex-shrink:0;" />
+        <span style="display:grid;gap:2px;">
+          <strong style="font-size:13.5px;color:#222;">Foi necessário acionar os bombeiros ou outra emergência?</strong>
+          <small style="font-size:12px;font-weight:400;color:#525252;">Se marcar esta opção, será criada uma tarefa pendente no painel para anexar o relatório / laudo de intervenção dos bombeiros.</small>
+        </span>
+      </label>
+
       <div class="form-row">
         <label>Responsável pelo registo <span class="optional">(opcional)</span>
           <input name="intervener_name" maxlength="150" placeholder="Ex.: Mariana Silva" />
@@ -177,14 +185,57 @@
 
       <p id="occurrenceError" class="form-error-inline" role="alert" hidden></p>
       <div class="form-actions">
-        <button type="submit" class="btn-primary" id="saveOccurrence">Guardar ocorrência (RS 7)</button>
+        <button type="submit" class="btn-primary" id="saveOccurrence">Guardar ocorrência</button>
+      </div>
+    </form>
+  </dialog>
+
+  <!-- Modal 4: Concluir tarefa de laudo dos bombeiros -->
+  <dialog id="firefighterReportDialog" aria-labelledby="firefighterReportTitle">
+    <form id="firefighterReportForm">
+      <input type="hidden" name="task_id" id="firefighterTaskId" />
+      <div class="document-dialog-heading">
+        <div>
+          <span class="dialog-eyebrow">INTERVENÇÃO DOS BOMBEIROS</span>
+          <h2 id="firefighterReportTitle">Registar laudo dos bombeiros</h2>
+        </div>
+        <button type="button" id="closeFirefighterReport" class="btn-secondary" aria-label="Fechar formulário">Fechar</button>
+      </div>
+      <p id="firefighterTaskSummary">Anexe o relatório de intervenção emitido pelos bombeiros para concluir esta tarefa obrigatória.</p>
+
+      <div class="doc-requirement-card">
+        <strong>Relatório / Laudo de intervenção dos bombeiros *</strong>
+        <small>Envie o documento em PDF ou fotografia (até 15 MB).</small>
+        <input type="file" name="firefighter_file" id="firefighterReportFile" accept="application/pdf,image/jpeg,image/png,image/webp" required />
+      </div>
+
+      <div class="form-row">
+        <label>Data de emissão do relatório *
+          <input name="issued_at" id="firefighterIssuedAt" type="date" required />
+        </label>
+        <label>Referência do relatório <span class="optional">(opcional)</span>
+          <input name="report_reference" maxlength="120" placeholder="Ex.: BVB-2026-041" />
+        </label>
+      </div>
+
+      <label>Corporação / entidade emissora *
+        <input name="issuer" maxlength="150" required value="Bombeiros Voluntários" placeholder="Ex.: Bombeiros Voluntários de Bragança" />
+      </label>
+
+      <label>Resumo / observações da intervenção <span class="optional">(opcional)</span>
+        <textarea name="observations" rows="3" maxlength="2000" placeholder="Notas principais do relatório dos bombeiros..."></textarea>
+      </label>
+
+      <p id="firefighterReportError" class="form-error-inline" role="alert" hidden></p>
+      <div class="form-actions">
+        <button type="submit" class="btn-primary" id="saveFirefighterReport">Guardar laudo dos bombeiros</button>
       </div>
     </form>
   </dialog>
 {% endblock %}
 
 {% block scripts %}
-  <script src="/static/dashboard/report.js?v=5"></script>
-  <script src="/static/dashboard/app.js?v=5"></script>
+  <script src="/static/dashboard/report.js?v=6"></script>
+  <script src="/static/dashboard/app.js?v=6"></script>
   <script src="/static/dashboard/documents.js?v=5"></script>
 {% endblock %}

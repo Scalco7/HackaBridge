@@ -8,7 +8,7 @@ from sqlalchemy.orm import Session
 
 from app.modules.alerts.models import Alert, AlertStatus, AlertType
 from app.modules.documents.models import Document, DocumentType, ExtractionStatus
-from app.modules.equipments.models import Equipment, EquipmentStatus, SafetySystem
+from app.modules.equipments.models import Equipment, EquipmentStatus, SafetySystem, SystemType
 from app.modules.equipments.schemas import EquipmentCreate, EquipmentUpdate
 from app.modules.maintenance.models import EquipmentMaintenancePlan, MaintenanceOperation
 from app.modules.organizations.models import Building, ExternalCompany, Floor, Zone
@@ -111,6 +111,34 @@ class EquipmentRepository:
     ) -> tuple[list[Building], list[SafetySystem], list[Floor], list[Zone], list[Equipment]]:
         buildings = list(self.db.scalars(select(Building).order_by(Building.name.asc())).all())
         systems = list(self.db.scalars(select(SafetySystem).order_by(SafetySystem.name.asc())).all())
+
+        # Garante que todo edifício (incluindo o edifício padrão criado via arquivo documental)
+        # possua sistemas de segurança base para seleção no formulário de equipamentos.
+        buildings_with_systems = {s.building_id for s in systems}
+        default_system_defs = [
+            (SystemType.EXTINGUISHER, "Extintores Portáteis"),
+            (SystemType.HOSE_REEL_RIA, "Redes de Incêndio Armadas (Carretéis)"),
+            (SystemType.SADI, "Deteção de Incêndio (SADI)"),
+            (SystemType.TECHNICAL_INSTALLATION, "Portas Corta-Fogo e Instalações Técnicas"),
+            (SystemType.OTHER, "Outros Equipamentos de Segurança"),
+        ]
+        created_any = False
+        for building in buildings:
+            if building.id not in buildings_with_systems:
+                for sys_type, sys_name in default_system_defs:
+                    self.db.add(
+                        SafetySystem(
+                            building_id=building.id,
+                            system_type=sys_type,
+                            name=sys_name,
+                        )
+                    )
+                created_any = True
+
+        if created_any:
+            self.db.commit()
+            systems = list(self.db.scalars(select(SafetySystem).order_by(SafetySystem.name.asc())).all())
+
         floors = list(self.db.scalars(select(Floor).order_by(Floor.level_number.asc())).all())
         zones = list(self.db.scalars(select(Zone).order_by(Zone.name.asc())).all())
         parent_equipments = list(

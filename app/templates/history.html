@@ -1,6 +1,6 @@
 {% extends "base_app.html" %}
 
-{% block meta_description %}Histórico de avarias, anomalias e manutenções registadas (RS 1–RS 10) — SOTER{% endblock %}
+{% block meta_description %}Histórico de avarias, ocorrências e manutenções registadas — SOTER{% endblock %}
 {% block title %}Histórico de avarias — SOTER{% endblock %}
 {% block topbar_section_label %}REGISTOS SCIE{% endblock %}
 
@@ -168,9 +168,9 @@
 {% block content %}
   <div class="page-header">
     <div>
-      <p class="eyebrow">REGISTOS DE SEGURANÇA · CAPÍTULO VI (MAPS)</p>
+      <p class="eyebrow">REGISTOS DE SEGURANÇA</p>
       <h1>Histórico de avarias e manutenções</h1>
-      <p class="subtitle">Consulte ocorrências reportadas (RS 2/RS 3), manutenções executadas (RS 4/RS 5) e demais registos oficiais.</p>
+      <p class="subtitle">Consulte avarias reportadas, ocorrências, manutenções executadas e demais registos de segurança.</p>
     </div>
     <div class="heading-actions">
       <button type="button" class="btn-secondary" id="historyReportBtn">Gerar relatório</button>
@@ -184,15 +184,15 @@
       <strong id="histTotal">–</strong>
     </div>
     <div class="summary-card">
-      <span class="summary-card-label"><span class="dot dot-critical"></span>Avarias (RS 2–3)</span>
+      <span class="summary-card-label"><span class="dot dot-critical"></span>Avarias</span>
       <strong id="histAnomalies">–</strong>
     </div>
     <div class="summary-card">
-      <span class="summary-card-label"><span class="dot dot-ok"></span>Manutenções (RS 4–5)</span>
+      <span class="summary-card-label"><span class="dot dot-ok"></span>Manutenções</span>
       <strong id="histMaintenance">–</strong>
     </div>
     <div class="summary-card">
-      <span class="summary-card-label"><span class="dot dot-warning"></span>Outros registos RS</span>
+      <span class="summary-card-label"><span class="dot dot-warning"></span>Ocorrências e outros</span>
       <strong id="histOther">–</strong>
     </div>
   </section>
@@ -204,18 +204,18 @@
         type="search"
         placeholder="Pesquisar por código, protocolo, equipamento, local ou empresa..."
       />
-      <select id="historyGroupFilter" aria-label="Filtrar por grupo RS">
-        <option value="">Todos os grupos (RS 1–RS 10)</option>
-        <option value="RS3">RS 3 — Anomalias / Avarias</option>
-        <option value="RS2">RS 2 — Avarias em sistemas</option>
-        <option value="RS5">RS 5 — Manutenções corretivas / periódicas</option>
-        <option value="RS4">RS 4 — Manutenções preventivas</option>
-        <option value="RS1">RS 1 — Inspeções e auditorias</option>
-        <option value="RS6">RS 6 — Alterações / obras</option>
-        <option value="RS7">RS 7 — Incidentes / sinistros</option>
-        <option value="RS8">RS 8 — Formação</option>
-        <option value="RS9">RS 9 — Simulacros</option>
-        <option value="RS10">RS 10 — Outros registos</option>
+      <select id="historyGroupFilter" aria-label="Filtrar por categoria de registo">
+        <option value="">Todas as categorias</option>
+        <option value="RS3">Avarias em equipamentos</option>
+        <option value="RS2">Avarias em instalações técnicas</option>
+        <option value="RS5">Manutenções em equipamentos</option>
+        <option value="RS4">Manutenções em instalações técnicas</option>
+        <option value="RS7">Ocorrências de segurança</option>
+        <option value="RS8">Intervenções dos bombeiros</option>
+        <option value="RS1">Vistorias e inspeções</option>
+        <option value="RS6">Modificações e obras</option>
+        <option value="RS9">Ações de formação</option>
+        <option value="RS10">Simulacros</option>
       </select>
     </div>
 
@@ -258,5 +258,5 @@
 
 {% block scripts %}
   <script src="/static/dashboard/report.js?v=4"></script>
-  <script src="/static/js/history.js?v=5"></script>
+  <script src="/static/js/history.js?v=6"></script>
 {% endblock %}
