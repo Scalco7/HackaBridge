@@ -1,44 +1,46 @@
-/* Relatório imprimível: agrupa eventos pela referência estável do equipamento. */
-function generateSafetyReport(data, reportWindow = null) {
-  const escape = value => String(value ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-  const groups = new Map();
-  const add = (item, kind) => {
-    if (!groups.has(item.equipment)) groups.set(item.equipment, new Map());
-    const category = groups.get(item.equipment);
-    if (!category.has(item.id)) category.set(item.id, {item, events: []});
-    category.get(item.id).events.push({item, kind});
+/* Geração única: registos RS, histórico por equipamento e arquivo documental. */
+function mergeSafetyReportData(dashboardData, persisted, documents) {
+  const groups = {};
+  for (let number = 1; number <= 10; number += 1) {
+    const key = 'RS' + number;
+    groups[key] = [...(persisted.records_by_group?.[key] || [])];
+  }
+  const add = (key, item, resolution = false) => {
+    const record = {
+      id: item.record_id, installation: item.id || item.equipment,
+      date: resolution ? item.resolvedAt : item.reportedAt,
+      report_reference: item.reference || item.id || '',
+      title: resolution ? item.work : item.description,
+      location: item.location, company: resolution ? item.provider : '',
+      observations: [item.materials, item.notes].filter(Boolean).join(' · '),
+    };
+    // Só uma identidade de registo estável permite deduplicar; equipamento pode ter vários eventos.
+    if (!record.id || !groups[key].some(row => row.id === record.id)) groups[key].push(record);
   };
-  data.incidents.forEach(item => add(item, 'Avaria aberta'));
-  data.history.forEach(item => add(item, item.description ? 'Resolução de avaria' : 'Manutenção periódica'));
-  data.maintenance.forEach(item => add(item, 'Manutenção prevista'));
-  const report = reportWindow || window.open('', '_blank');
-/* Exportação oficial no formato Capítulo VI — Registos de Segurança (RS 1 a RS 10, MAPS). */
+  (dashboardData.incidents || []).forEach(item => add('RS3', item));
+  (dashboardData.history || []).forEach(item => {
+    if (item.description) add('RS3', item);
+    add('RS5', item, true);
+  });
+  return {...dashboardData, ...persisted, building: dashboardData.building || persisted.building,
+    records_by_group: groups, documents};
+}
 
-function generateSafetyReport(reportPayload) {
-  const esc = (value) =>
-    String(value ?? "").replace(/[&<>"']/g, (c) => ({
-      "&": "&amp;",
-      "<": "&lt;",
-      ">": "&gt;",
-      '"': "&quot;",
-      "'": "&#39;",
-    }[c]));
-
-  const building = (reportPayload.building || "CENTRO OFTALMOLÓGICO DE BRAGANÇA").toUpperCase();
-  const elaboratingEntity = reportPayload.elaborating_entity || "MODELLAME · ENGENHARIA";
-  const elaborationDate = reportPayload.elaboration_date || "dezembro 2026";
-  const edition = reportPayload.edition || "N.º 1 de 2026";
+function buildSafetyReportHtml(reportPayload) {
+  const esc = value => String(value ?? '').replace(/[&<>"']/g,
+    c => ({'&':'&amp;', '<':'&lt;', '>':'&gt;', '"':'&quot;', "'":'&#39;'}[c]));
+  const building = String(reportPayload.building || 'Edifício não identificado').toUpperCase();
+  const elaboratingEntity = reportPayload.elaborating_entity || 'MODELLAME · ENGENHARIA';
+  const elaborationDate = reportPayload.elaboration_date || new Date().toLocaleDateString('pt-PT');
+  const edition = reportPayload.edition || 'Não indicada';
   const recordsByGroup = reportPayload.records_by_group || {};
-  const MIN_ROWS = 14;
-
-  const padRows = (rowsHtml, colCount, minRows = MIN_ROWS) => {
-    const out = [...rowsHtml];
-    while (out.length < minRows) {
-      out.push(`<tr>${"<td></td>".repeat(colCount)}</tr>`);
-    }
-    return out.join("");
+  const documents = reportPayload.documents || [];
+  const MIN_ROWS = 10;
+  const padRows = (rows, columns, minRows = MIN_ROWS) => {
+    const padded = [...rows];
+    while (padded.length < minRows) padded.push('<tr>' + '<td></td>'.repeat(columns) + '</tr>');
+    return padded.join('');
   };
-
   const renderFooter = (pageNum, totalPages) => `
     <table class="maps-footer">
       <tr>
@@ -49,7 +51,7 @@ function generateSafetyReport(reportPayload) {
       </tr>
       <tr>
         <td class="ft-meta ft-bold">VI – Registos de Segurança</td>
-        <td class="ft-building">Página <span class="pg-num">${pageNum}</span> de <span class="pg-total">${totalPages}</span></td>
+        <td class="ft-building">Folha <span class="pg-num">${pageNum}</span> de <span class="pg-total">${totalPages}</span></td>
       </tr>
     </table>
   `;
@@ -112,7 +114,7 @@ function generateSafetyReport(reportPayload) {
         <td>${esc(r.installation)}</td>
         <td class="center">${esc(r.date)}</td>
         <td class="center">${esc(r.report_reference)}</td>
-        <td>${esc(r.title || r.description)}</td>
+        <td>${esc([r.title, r.description].filter((value, index, values) => value && values.indexOf(value) === index).join("\n"))}</td>
         <td>${esc(r.location)}</td>
         <td>${esc(r.company)}</td>
         <td>${esc(r.intervener_name)}</td>
@@ -344,135 +346,107 @@ function generateSafetyReport(reportPayload) {
     `;
   };
 
-  const sheets = [
-    { key: "RS1", hasData: (recordsByGroup.RS1 || []).length > 0, html: renderRS1(recordsByGroup.RS1 || []) },
-    {
-      key: "RS2",
-      hasData: (recordsByGroup.RS2 || []).length > 0,
-      html: renderStandardRS("RS 2", "Relatórios de anomalias relacionadas com instalações técnicas", "Anomalia", recordsByGroup.RS2 || []),
-    },
-    {
-      key: "RS3",
-      hasData: (recordsByGroup.RS3 || []).length > 0,
-      html: renderStandardRS("RS 3", "Relatórios de anomalias relacionadas com os equipamentos e sistemas de segurança", "Anomalia", recordsByGroup.RS3 || []),
-    },
-    {
-      key: "RS4",
-      hasData: (recordsByGroup.RS4 || []).length > 0,
-      html: renderStandardRS("RS 4", "Relação das Ações de Manutenção efetuadas nas Instalações Técnicas", "Ação", recordsByGroup.RS4 || []),
-    },
-    {
-      key: "RS5",
-      hasData: (recordsByGroup.RS5 || []).length > 0,
-      html: renderStandardRS("RS 5", "Relação das Ações de Manutenção efetuadas nos equipamentos e sistemas de segurança", "Ação", recordsByGroup.RS5 || []),
-    },
-    { key: "RS6", hasData: (recordsByGroup.RS6 || []).length > 0, html: renderRS6(recordsByGroup.RS6 || []) },
-    { key: "RS7", hasData: (recordsByGroup.RS7 || []).length > 0, html: renderRS7(recordsByGroup.RS7 || []) },
-    { key: "RS8", hasData: (recordsByGroup.RS8 || []).length > 0, html: renderRS8(recordsByGroup.RS8 || []) },
-    { key: "RS9", hasData: (recordsByGroup.RS9 || []).length > 0, html: renderRS9(recordsByGroup.RS9 || []) },
-    { key: "RS10", hasData: (recordsByGroup.RS10 || []).length > 0, html: renderRS10(recordsByGroup.RS10 || []) },
+
+  const definitions = [
+    ['RS1', renderRS1],
+    ['RS2', rows => renderStandardRS('RS 2', 'Anomalias em instalações técnicas', 'Anomalia', rows)],
+    ['RS3', rows => renderStandardRS('RS 3', 'Anomalias em equipamentos e sistemas de segurança', 'Anomalia', rows)],
+    ['RS4', rows => renderStandardRS('RS 4', 'Manutenção em instalações técnicas', 'Ação', rows)],
+    ['RS5', rows => renderStandardRS('RS 5', 'Manutenção em equipamentos e sistemas de segurança', 'Ação', rows)],
+    ['RS6', renderRS6], ['RS7', renderRS7], ['RS8', renderRS8],
+    ['RS9', renderRS9], ['RS10', renderRS10],
   ];
-
-  const report = window.open("", "_blank");
-  if (!report) return false;
-
-  const sheetsHtml = sheets
-    .map(
-      (s, idx) => `
-      <section class="sheet" data-rs="${s.key}" data-has-data="${s.hasData ? "1" : "0"}">
-        <div class="sheet-body">${s.html}</div>
-        ${renderFooter(idx + 1, sheets.length)}
-      </section>
-    `
-    )
-    .join("");
-
-  report.document.write(`<!doctype html>
-  <html lang="pt-PT">
-    <head>
-      <meta charset="utf-8" />
-      <title>VI – Registos de Segurança — ${esc(building)}</title>
-      <link rel="stylesheet" href="${location.origin}/static/dashboard/letterhead.css" />
-    </head>
-    <body>
-      <div class="toolbar">
-        <div class="toolbar-left">
-          <strong>VI – Registos de Segurança</strong>
-          <span>${esc(building)}</span>
-        </div>
-        <div class="toolbar-actions">
-          <select id="rsFilter" aria-label="Filtrar folhas do relatório">
-            <option value="ALL">Todas as folhas (RS 1 a RS 10)</option>
-            <option value="FILLED">Apenas RS com registos preenchidos</option>
-            <option value="RS1">RS 1 – Vistorias, Inspeções e Fiscalizações</option>
-            <option value="RS2">RS 2 – Anomalias em Instalações Técnicas</option>
-            <option value="RS3">RS 3 – Anomalias em Equipamentos de Segurança</option>
-            <option value="RS4">RS 4 – Manutenção em Instalações Técnicas</option>
-            <option value="RS5">RS 5 – Manutenção em Equipamentos de Segurança</option>
-            <option value="RS6">RS 6 – Modificações e Trabalhos Perigosos</option>
-            <option value="RS7">RS 7 – Ocorrências SCIE</option>
-            <option value="RS8">RS 8 – Intervenção de Bombeiros / Emergências</option>
-            <option value="RS9">RS 9 – Ações de Formação</option>
-            <option value="RS10">RS 10 – Exercícios de Simulacro</option>
-          </select>
-          <button type="button" class="btn-print" onclick="window.print()">Imprimir / Guardar PDF</button>
-        </div>
-      </div>
-
-      ${sheetsHtml}
-
-      <script>
-        const filterSelect = document.getElementById("rsFilter");
-        const allSheets = [...document.querySelectorAll(".sheet")];
-
-        function applyFilter() {
-          const val = filterSelect.value;
-          const visible = [];
-          allSheets.forEach((sheet) => {
-            const show =
-              val === "ALL" ||
-              (val === "FILLED" && sheet.dataset.hasData === "1") ||
-              sheet.dataset.rs === val;
-            sheet.style.display = show ? "flex" : "none";
-            if (show) visible.push(sheet);
-          });
-          // Atualiza numeração de páginas dinamicamente
-          visible.forEach((sheet, idx) => {
-            const num = sheet.querySelector(".pg-num");
-            const tot = sheet.querySelector(".pg-total");
-            if (num) num.textContent = String(idx + 1);
-            if (tot) tot.textContent = String(visible.length);
-          });
-        }
-
-        filterSelect.addEventListener("change", applyFilter);
-      <\/script>
-    </body>
-  </html>`);
-  report.document.close();
-  const documents = data.documents || [];
-  const attachmentSection = report.document.createElement('section');
-  attachmentSection.className = 'report-documents';
-  attachmentSection.innerHTML = `<h2>Arquivo documental · ${documents.length} documento(s)</h2><p>Informações transcritas no registo do documento. Consulte os originais para o conteúdo integral.</p>${documents.map((doc, index) => `<article><h3>D${String(index + 1).padStart(3, '0')} · ${escape(doc.title)}</h3><p><b>Tipo:</b> ${escape(typeof documentTypes !== 'undefined' ? documentTypes[doc.document_type] || doc.document_type : doc.document_type)}<br><b>Referência:</b> ${escape(doc.reference || 'Não informada')}<br><b>Emissor:</b> ${escape(doc.issuer)}<br><b>Emissão:</b> ${escape(doc.issued_at || 'Não informada')}<br><b>Equipamentos:</b> ${escape(doc.equipment_codes.join(', ') || 'Geral do edifício')}</p><p style="white-space:pre-wrap"><b>Informações registadas:</b><br>${escape(doc.summary)}</p><p><b>Recebido:</b> ${escape(doc.created_at.slice(0, 10))} · <b>Retenção mínima até:</b> ${escape(doc.retain_until)}</p><p><a href="${location.origin}/api/v1/documents/${encodeURIComponent(doc.id)}/download">Original: ${escape(doc.file_name)}</a></p><p class="document-checksum">ID: ${escape(doc.id)}<br>SHA-256: ${escape(doc.sha256_hash)}</p></article>`).join('') || '<p>Sem documentos arquivados.</p>'}`;
-  const footer = report.document.querySelector('footer');
-  footer.before(attachmentSection);
-  footer.textContent = 'modellame · Segurança contra incêndios — Referências identificam os pontos de instalação e preservam o histórico após substituições. Relatório dos registos disponíveis; não substitui laudos ou termos de responsabilidade originais.';
-  report.document.querySelectorAll('article').forEach(article => {
-    const equipmentCode = article.querySelector('h3')?.textContent;
-    const references = documents.flatMap((doc, index) => doc.equipment_codes.includes(equipmentCode) ? ['D' + String(index + 1).padStart(3, '0')] : []);
-    if (references.length) {
-      const note = report.document.createElement('p');
-      note.textContent = 'Documentos associados: ' + references.join(', ') + ' — consulte o arquivo documental no final.';
-      article.append(note);
+  const sheets = [];
+  for (const [key, render] of definitions) {
+    const rows = recordsByGroup[key] || [];
+    const size = key === 'RS7' ? 1 : 10;
+    if (!rows.length) sheets.push({key, hasData:false, html:render([])});
+    for (let offset = 0; offset < rows.length; offset += size) {
+      sheets.push({key, hasData:true, html:render(rows.slice(offset, offset + size))});
     }
+  }
+
+  const equipment = new Map();
+  const addEvent = (item, kind, text, date) => {
+    const id = item.id || item.equipment || 'Sem referência';
+    if (!equipment.has(id)) equipment.set(id, {item, events:[]});
+    equipment.get(id).events.push({kind, text, date, provider:item.provider,
+      materials:item.materials, notes:item.notes});
+  };
+  (reportPayload.incidents || []).forEach(item => addEvent(item, 'Avaria aberta', item.description, item.reportedAt));
+  (reportPayload.history || []).forEach(item => {
+    if (item.description) addEvent(item, 'Avaria registada', item.description, item.reportedAt);
+    addEvent(item, item.description ? 'Resolução de avaria' : 'Manutenção periódica', item.work, item.resolvedAt);
   });
-  const design = report.document.createElement('link');
-  design.rel = 'stylesheet';
-  design.href = location.origin + '/static/dashboard/letterhead.css';
-  report.document.head.appendChild(design);
-  const masthead = report.document.querySelector('header div');
-  masthead.innerHTML = '<strong class="wordmark">MODELLAME</strong><span>ENGENHARIA · SEGURANÇA CONTRA INCÊNDIOS</span><small>REGISTOS DO EDIFÍCIO</small>';
-  const title = report.document.querySelector('h1');
-  title.insertAdjacentHTML('beforebegin', '<p class="document-kicker">MANUTENÇÃO &amp; SEGURANÇA / RELATÓRIO</p>');
+  (reportPayload.maintenance || []).forEach(item => addEvent(item, 'Manutenção prevista (não realizada)', '', item.dueDate));
+  for (const [code, {item, events}] of equipment) {
+    const references = documents.flatMap((doc, index) => (doc.equipment_codes || []).includes(code) ? ['D' + String(index + 1).padStart(3, '0')] : []);
+    sheets.push({key:'EQUIPMENT', hasData:true, html:`
+      <h2>Histórico por equipamento</h2><h3>${esc(item.equipment)} · ${esc(code)}</h3>
+      <p>Localização: ${esc(item.location)}</p>
+      ${events.map(event => `<article class="event"><h4>${esc(event.kind)} · ${esc(event.date)}</h4><p>${esc(event.text)}</p>
+        ${event.provider ? `<p>Executante: ${esc(event.provider)}</p>` : ''}
+        ${event.materials ? `<p>Materiais / substituições: ${esc(event.materials)}</p>` : ''}
+        ${event.notes ? `<p>Observações: ${esc(event.notes)}</p>` : ''}</article>`).join('')}
+      <p>Documentos associados: ${esc(references.join(', ') || 'Nenhum')}</p>`});
+  }
+
+  const types = {TECHNICAL_REPORT:'Laudo técnico', RESPONSIBILITY_TERM:'Termo de responsabilidade',
+    INSPECTION_REPORT:'Relatório de inspeção', PHOTO_EVIDENCE:'Fotografia', CERTIFICATE:'Certificado'};
+  documents.forEach((doc, index) => sheets.push({key:'DOCUMENTS', hasData:true, html:`
+    <section class="report-documents"><h2>Arquivo documental · D${String(index + 1).padStart(3, '0')}</h2>
+    <h3>${esc(doc.title)}</h3><p><b>Tipo:</b> ${esc(types[doc.document_type] || doc.document_type)}<br>
+    <b>Referência:</b> ${esc(doc.reference || 'Não informada')}<br>
+    <b>Emissor:</b> ${esc(doc.issuer)}<br><b>Emissão:</b> ${esc(doc.issued_at)}<br>
+    <b>Equipamentos:</b> ${esc((doc.equipment_codes || []).join(', ') || 'Geral do edifício')}</p>
+    <p class="preserve-lines"><b>Informações registadas:</b><br>${esc(doc.summary)}</p>
+    <p>Recebido: ${esc(doc.created_at?.slice(0,10))} · Conservar pelo menos até: ${esc(doc.retain_until)}</p>
+    <p><a href="${location.origin}/api/v1/documents/${encodeURIComponent(doc.id)}/download">Original: ${esc(doc.file_name)}</a></p>
+    <p class="document-checksum">ID: ${esc(doc.id)}<br>SHA-256: ${esc(doc.sha256_hash)}</p></section>`}));
+  if (!documents.length) sheets.push({key:'DOCUMENTS', hasData:false, html:'<h2>Arquivo documental</h2><p>Sem documentos arquivados.</p>'});
+
+  const masthead = `<header class="report-masthead"><img src="${location.origin}/static/images/brand/logo-big.png" alt="modellame"><div><strong>MODELLAME</strong><small>ENGENHARIA · SEGURANÇA CONTRA INCÊNDIOS</small></div></header>`;
+  return `<!doctype html><html lang="pt-PT"><head><meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Registos de Segurança — ${esc(building)}</title>
+    <link rel="stylesheet" href="${location.origin}/static/dashboard/letterhead.css">
+    </head><body><div class="toolbar"><div class="toolbar-left"><strong>Registos de Segurança</strong><span>${esc(building)}</span></div>
+    <div class="toolbar-actions"><select id="rsFilter" aria-label="Filtrar folhas do relatório">
+    <option value="ALL">Relatório completo</option><option value="FILLED">Apenas folhas com registos</option>
+    ${definitions.map(([key]) => `<option value="${key}">${key}</option>`).join('')}
+    <option value="EQUIPMENT">Histórico por equipamento</option><option value="DOCUMENTS">Arquivo documental</option>
+    </select><button class="btn-print" onclick="window.print()">Imprimir / Guardar PDF</button></div></div>
+    <p id="emptyFilter" hidden>Não existem registos para este filtro.</p>
+    ${sheets.map((sheet, index) => `<section class="sheet" data-rs="${sheet.key}" data-has-data="${sheet.hasData ? '1' : '0'}">
+      ${masthead}<div class="sheet-body">${sheet.html}</div>${renderFooter(index + 1, sheets.length)}</section>`).join('')}
+    <script>
+      const select = document.getElementById('rsFilter');
+      const sheets = [...document.querySelectorAll('.sheet')];
+      function applyFilter() {
+        const visible = [];
+        sheets.forEach(sheet => {
+          const show = select.value === 'ALL' || (select.value === 'FILLED' && sheet.dataset.hasData === '1') || select.value === sheet.dataset.rs;
+          sheet.hidden = !show;
+          if (show) visible.push(sheet);
+        });
+        document.getElementById('emptyFilter').hidden = visible.length > 0;
+        visible.forEach((sheet, index) => {
+          sheet.querySelector('.pg-num').textContent = String(index + 1);
+          sheet.querySelector('.pg-total').textContent = String(visible.length);
+        });
+      }
+      select.addEventListener('change', applyFilter);
+      applyFilter();
+    <\/script></body></html>`;
+}
+
+function generateSafetyReport(reportPayload, reportWindow = null) {
+  // Construir antes de alterar o documento permite ao chamador exibir qualquer erro.
+  const html = buildSafetyReportHtml(reportPayload);
+  const report = reportWindow || window.open('', '_blank');
+  if (!report || report.closed) return false;
+  report.document.open();
+  report.document.write(html);
+  report.document.close();
   return true;
-}}
+}

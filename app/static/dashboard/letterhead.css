@@ -277,3 +277,5 @@ body {
     box-shadow: none;
   }
 }
+/* Regras comuns às folhas RS e aos anexos documentais. */
+[hidden]{display:none!important}.report-masthead{padding:0 0 4mm;margin-bottom:5mm;gap:6mm;border-bottom:2px solid #222}.report-masthead img{width:24mm;height:18mm;object-fit:contain;filter:brightness(0)}.report-masthead strong{font-size:16pt;letter-spacing:2px}.report-masthead small{display:block;font-size:7pt;letter-spacing:1px}.sheet p,.preserve-lines{white-space:pre-wrap;overflow-wrap:anywhere}.rs-table tbody td{white-space:pre-wrap}.rs-table thead{display:table-header-group}.rs-table tr{break-inside:avoid}#emptyFilter{padding:24px;text-align:center}.sheet-body{min-width:0}.maps-footer{break-inside:avoid}@media screen and (max-width:1150px){.sheet{width:calc(100% - 24px);padding:20px}}@media print{.report-masthead{padding-top:0}.sheet{min-height:180mm}}

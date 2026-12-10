@@ -111,10 +111,25 @@ documentDialog.addEventListener('close', () => {
   }
 });
 
+async function fetchReportJson(url, label, timeoutMs = 20000) {
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), timeoutMs);
+  try {
+    const response = await fetch(url, {signal: controller.signal});
+    if (!response.ok) throw new Error(`Não foi possível consultar ${label} (HTTP ${response.status}).`);
+    return await response.json();
+  } catch (error) {
+    if (error.name === 'AbortError') throw new Error(`A consulta de ${label} demorou demasiado. Tente novamente.`);
+    throw error;
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
 async function fetchDocuments() {
-  const response = await fetch('/api/v1/documents');
-  if (!response.ok) throw new Error('Não foi possível consultar os documentos. Tente novamente.');
-  return response.json();
+  const result = await fetchReportJson('/api/v1/documents', 'os documentos');
+  if (!Array.isArray(result)) throw new Error('Resposta inválida do arquivo documental.');
+  return result;
 }
 
 function displayDate(value) {
@@ -195,11 +210,23 @@ document.querySelector('#reportButton').onclick = async () => {
   const reportWindow = window.open('', '_blank');
   if (!reportWindow) return notify('Permita abrir o relatório numa nova janela.');
   reportWindow.document.body.textContent = 'A preparar relatório e documentos…';
+  const button = document.querySelector('#reportButton');
+  button.disabled = true;
   try {
-    const documents = await fetchDocuments();
-    generateSafetyReport({...data, documents}, reportWindow);
+    const [documents, records] = await Promise.all([
+      fetchDocuments(),
+      fetchReportJson('/api/v1/dashboard/report-data', 'os registos de segurança'),
+    ]);
+    if (!records || typeof records.records_by_group !== 'object' || !records.records_by_group) {
+      throw new Error('Resposta inválida dos registos de segurança.');
+    }
+    if (reportWindow.closed) return;
+    const payload = mergeSafetyReportData(data, records, documents);
+    if (!generateSafetyReport(payload, reportWindow)) throw new Error('Não foi possível abrir o relatório.');
   } catch (error) {
-    reportWindow.document.body.textContent = error.message + ' O relatório não foi gerado para evitar omitir documentos.';
+    if (!reportWindow.closed) reportWindow.document.body.textContent = error.message + ' O relatório não foi gerado para evitar omitir registos. Feche esta janela e tente novamente no dashboard.';
     notify(error.message);
+  } finally {
+    button.disabled = false;
   }
 };
