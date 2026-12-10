@@ -11,9 +11,12 @@ from sqlalchemy.orm import Session
 
 from app.core.database import get_db
 from app.core.exceptions import AppException, NotFoundError
+from app.modules.equipments.models import EquipmentStatus
 from app.modules.equipments.schemas import (
     EquipmentCreate,
-    EquipmentResponse,
+    EquipmentDetailResponse,
+    EquipmentFormOptionsResponse,
+    EquipmentUpdate,
     PublicAnomalyReportCreate,
     PublicAnomalyReportResponse,
     PublicEquipmentResponse,
@@ -37,37 +40,55 @@ def get_equipment_service(db: Session = Depends(get_db)) -> EquipmentService:
 # --- Endpoints da API v1 (/api/v1/equipments) ---
 
 
-@router.get("", response_model=PaginatedResponse[EquipmentResponse], summary="Listar equipamentos")
+@router.get("", response_model=PaginatedResponse[EquipmentDetailResponse], summary="Listar equipamentos")
 def list_equipments(
     building_id: uuid.UUID | None = None,
+    floor_id: uuid.UUID | None = None,
+    zone_id: uuid.UUID | None = None,
+    status_filter: EquipmentStatus | None = None,
+    search: str | None = None,
     pagination: PaginationParams = Depends(get_pagination),
     service: EquipmentService = Depends(get_equipment_service),
-) -> PaginatedResponse[EquipmentResponse]:
+) -> PaginatedResponse[EquipmentDetailResponse]:
     items, total = service.list_equipments(
         building_id=building_id,
+        floor_id=floor_id,
+        zone_id=zone_id,
+        status=status_filter,
+        search=search,
         skip=pagination.skip,
         limit=pagination.limit,
     )
-    return PaginatedResponse[EquipmentResponse](
-        items=[EquipmentResponse.model_validate(item) for item in items],
+    return PaginatedResponse[EquipmentDetailResponse](
+        items=items,
         total=total,
         skip=pagination.skip,
         limit=pagination.limit,
     )
 
 
+@router.get(
+    "/options",
+    response_model=EquipmentFormOptionsResponse,
+    summary="Opções de edifícios, sistemas, pisos e setores para o formulário de equipamentos",
+)
+def get_equipment_form_options(
+    service: EquipmentService = Depends(get_equipment_service),
+) -> EquipmentFormOptionsResponse:
+    return service.get_form_options()
+
+
 @router.post(
     "",
-    response_model=EquipmentResponse,
+    response_model=EquipmentDetailResponse,
     status_code=status.HTTP_201_CREATED,
     summary="Registar equipamento no inventário",
 )
 def create_equipment(
     payload: EquipmentCreate,
     service: EquipmentService = Depends(get_equipment_service),
-) -> EquipmentResponse:
-    equipment = service.create_equipment(payload)
-    return EquipmentResponse.model_validate(equipment)
+) -> EquipmentDetailResponse:
+    return service.create_equipment(payload)
 
 
 @router.get(
@@ -96,7 +117,44 @@ def report_public_equipment_anomaly(
     return service.report_public_anomaly(identifier, payload)
 
 
+@router.get(
+    "/{equipment_id}",
+    response_model=EquipmentDetailResponse,
+    summary="Obter detalhes de um equipamento pelo UUID",
+)
+def get_equipment_by_id(
+    equipment_id: uuid.UUID,
+    service: EquipmentService = Depends(get_equipment_service),
+) -> EquipmentDetailResponse:
+    return service.get_equipment_detail(equipment_id)
+
+
+@router.patch(
+    "/{equipment_id}",
+    response_model=EquipmentDetailResponse,
+    summary="Alterar dados de um equipamento existente",
+)
+def update_equipment(
+    equipment_id: uuid.UUID,
+    payload: EquipmentUpdate,
+    service: EquipmentService = Depends(get_equipment_service),
+) -> EquipmentDetailResponse:
+    return service.update_equipment(equipment_id, payload)
+
+
 # --- Página Pública HTML (/p/equipment/{identifier}) ---
+
+
+@public_page_router.get(
+    "/manager/equipments",
+    response_class=HTMLResponse,
+    summary="Gestão de inventário de equipamentos (registo e alteração para gestor de segurança)",
+)
+def manager_equipments_page(request: Request) -> HTMLResponse:
+    return templates.TemplateResponse(
+        request=request,
+        name="manager_equipments.html",
+    )
 
 
 @public_page_router.get(

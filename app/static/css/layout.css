@@ -1,0 +1,78 @@
+/* Cabeçalho institucional unificado e navegação de retorno — Plataforma modellame */
+
+.modellame-topbar {
+  height: 68px;
+  background-color: var(--brand-primary);
+  color: #ffffff;
+  border-bottom: 1px solid #333333;
+  display: flex;
+  align-items: center;
+  padding: 0 24px;
+}
+
+.modellame-topbar-inner {
+  width: 100%;
+  max-width: var(--page-max-width, 1120px);
+  margin: 0 auto;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+}
+
+.modellame-brand {
+  display: inline-flex;
+  align-items: center;
+  text-decoration: none;
+}
+
+.modellame-brand img {
+  display: block;
+  width: 106px;
+  height: 44px;
+  object-fit: contain;
+}
+
+/* Barra discreta de retorno posicionada no conteúdo, logo acima do título/cartão */
+.page-back-bar {
+  margin-bottom: 14px;
+}
+
+.page-back-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 36px;
+  padding: 6px 12px 6px 10px;
+  border-radius: var(--radius-control);
+  border: 1px solid var(--border-light);
+  background: var(--surface-base);
+  color: var(--text-secondary);
+  text-decoration: none;
+  font-family: var(--font-sans);
+  font-size: 14px;
+  font-weight: 500;
+  transition: border-color 0.15s ease, color 0.15s ease, background-color 0.15s ease;
+}
+
+.page-back-link:hover {
+  border-color: var(--brand-primary);
+  color: var(--text-primary);
+  background: var(--surface-base);
+}
+
+.page-back-link svg {
+  flex-shrink: 0;
+}
+
+@media (max-width: 600px) {
+  .modellame-topbar {
+    height: 60px;
+    padding: 0 16px;
+  }
+
+  .modellame-brand img {
+    width: 92px;
+    height: 38px;
+  }
+}

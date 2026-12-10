@@ -11,18 +11,23 @@
     <link rel="stylesheet" href="/static/dashboard/styles.css" />
     <link rel="stylesheet" href="/static/dashboard/cards.css" />
     <link rel="stylesheet" href="/static/dashboard/documents.css" />
+    <link rel="stylesheet" href="/static/css/alerts-bell.css" />
   </head>
   <body>
     <aside class="side-menu" id="sideMenu">
       <a href="#dashboard" class="side-link active" data-view="dashboard">Visão geral</a>
       <button class="side-link" id="historyButton" type="button">Histórico de avarias</button>
       <button class="side-link" id="documentsButton" type="button">Documentos</button>
+      <a href="/manager/equipments" class="side-link">Gerir equipamentos</a>
     </aside>
     <header class="topbar">
       <button class="menu-toggle" id="menuToggle" type="button" aria-label="Abrir menu">☰</button>
       <a class="brand" href="#dashboard" aria-label="modellame"><img src="/static/images/brand/logo-big.png" alt="modellame" /></a>
       <span class="building-name" id="buildingName"></span>
-      <button class="profile" type="button" id="profileButton"></button>
+      <div style="margin-left: auto; display: inline-flex; align-items: center; gap: 14px;">
+        <div id="alertsBellMount"></div>
+        <button class="profile" style="margin-left: 0;" type="button" id="profileButton"></button>
+      </div>
     </header>
     <main class="page">
       <div class="page-heading">
@@ -61,5 +66,6 @@
     <script src="/static/dashboard/report.js"></script>
     <script src="/static/dashboard/app.js"></script>
     <script src="/static/dashboard/documents.js"></script>
+    <script src="/static/js/alerts-bell.js"></script>
   </body>
 </html>

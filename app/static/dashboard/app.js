@@ -71,9 +71,41 @@ function showHistory() {
 
 document.querySelector('[data-view="dashboard"]').onclick = () => { closeResolution(); document.querySelector('#sideMenu').classList.remove('open'); };
 document.querySelector('#historyButton').onclick = () => { showHistory(); document.querySelector('#sideMenu').classList.remove('open'); };
-document.querySelector('#reportButton').onclick = () => {
+document.querySelector('#reportButton').onclick = async () => {
   if (!data) return notify('Aguarde o carregamento dos dados.');
-  if (!generateSafetyReport(data)) notify('Permita abrir o relatório numa nova janela.');
+  try {
+    const res = await fetch('/api/v1/dashboard/report-data');
+    const reportPayload = res.ok
+      ? await res.json()
+      : { building: data.building, records_by_group: { RS3: [], RS5: [] } };
+
+    // Inclui também resoluções/avarias feitas nesta sessão no dashboard caso ainda não estejam no banco
+    const rs3 = reportPayload.records_by_group.RS3 || [];
+    const rs5 = reportPayload.records_by_group.RS5 || [];
+    (data.history || []).forEach((item) => {
+      rs5.unshift({
+        installation: item.id || item.equipment,
+        date: item.resolvedAt || '',
+        report_reference: item.id || '',
+        title: item.work || 'Manutenção realizada',
+        location: item.location || '',
+        company: item.provider || '',
+        intervener_name: '',
+        intervener_role: '',
+        cost: '',
+        observations: [item.materials, item.notes].filter(Boolean).join(' · '),
+        rubric: '',
+      });
+    });
+    reportPayload.records_by_group.RS3 = rs3;
+    reportPayload.records_by_group.RS5 = rs5;
+
+    if (!generateSafetyReport(reportPayload)) {
+      notify('Permita abrir o relatório numa nova janela.');
+    }
+  } catch {
+    notify('Não foi possível gerar o relatório.');
+  }
 };
 document.querySelector('#menuToggle').onclick = () => document.querySelector('#sideMenu').classList.toggle('open');
 getDashboardData().then((result) => { data = result; renderDashboard(); }).catch(() => { dashboard.innerHTML = '<p class="load-error">Não foi possível carregar os dados.</p>'; });

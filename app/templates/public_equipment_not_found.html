@@ -5,7 +5,10 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>Equipamento não encontrado | modellame</title>
   <link rel="stylesheet" href="/static/css/design-tokens.css" />
+  <link rel="stylesheet" href="/static/css/layout.css" />
   <style>
+    :root { --page-max-width: 760px; }
+    * { box-sizing: border-box; }
     body {
       margin: 0;
       font-family: var(--font-sans);
@@ -14,14 +17,6 @@
       min-height: 100vh;
       display: flex;
       flex-direction: column;
-    }
-    .topbar {
-      background: var(--brand-primary);
-      color: #ffffff;
-      padding: 14px 20px;
-      font-family: var(--font-display);
-      font-weight: 800;
-      letter-spacing: 0.14em;
     }
     .box {
       max-width: 520px;
@@ -37,7 +32,13 @@
   </style>
 </head>
 <body>
-  <header class="topbar">MODELLAME</header>
+  <header class="modellame-topbar">
+    <div class="modellame-topbar-inner">
+      <a class="modellame-brand" href="/" aria-label="MODELLAME">
+        <img src="/static/images/brand/logo-big.png" alt="MODELLAME" />
+      </a>
+    </div>
+  </header>
   <main class="box">
     <h1>Equipamento não encontrado</h1>
     <p>O código informado não corresponde a um equipamento disponível para consulta pública.</p>
