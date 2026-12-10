@@ -6,6 +6,7 @@ import uuid
 from sqlalchemy import func, or_, select
 from sqlalchemy.orm import Session
 
+from app.modules.alerts.models import Alert, AlertStatus, AlertType
 from app.modules.documents.models import Document, DocumentType, ExtractionStatus
 from app.modules.equipments.models import Equipment, EquipmentStatus, SafetySystem
 from app.modules.equipments.schemas import EquipmentCreate, EquipmentUpdate
@@ -225,6 +226,21 @@ class EquipmentRepository:
             detected_at=now,
         )
         self.db.add(anomaly)
+        self.db.flush()
+
+        # Gera automaticamente um alerta no header do gestor para a nova anomalia RS 3
+        self.db.add(
+            Alert(
+                entity_id=entity_id,
+                building_id=equipment.building_id,
+                equipment_id=equipment.id,
+                anomaly_id=anomaly.id,
+                alert_type=AlertType.CRITICAL_ANOMALY,
+                status=AlertStatus.ACTIVE,
+                message=f"[{equipment.asset_code}] Nova anomalia ({record_number}): {title}",
+                triggered_at=now,
+            )
+        )
 
         if photo_meta:
             doc = Document(

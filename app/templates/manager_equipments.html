@@ -12,6 +12,7 @@
   />
   <link rel="stylesheet" href="/static/css/design-tokens.css" />
   <link rel="stylesheet" href="/static/css/layout.css" />
+  <link rel="stylesheet" href="/static/css/alerts-bell.css" />
   <style>
     :root { --page-max-width: 1120px; }
     * { box-sizing: border-box; }
@@ -298,6 +299,71 @@
     }
     .toast.show { opacity: 1; transform: translateY(0); }
 
+    /* Modal de Etiqueta QR Code */
+    .qr-modal {
+      max-width: 440px;
+      text-align: center;
+    }
+    .qr-label-card {
+      border: 2px solid var(--brand-primary);
+      border-radius: var(--radius-card);
+      padding: 20px 18px;
+      background: #ffffff;
+      margin: 0 auto 16px;
+    }
+    .qr-label-brand {
+      font-family: var(--font-display);
+      font-size: 13px;
+      font-weight: 800;
+      letter-spacing: 0.16em;
+      text-transform: uppercase;
+      color: var(--brand-primary);
+      margin-bottom: 12px;
+      padding-bottom: 10px;
+      border-bottom: 1px solid var(--border-light);
+    }
+    .qr-canvas-wrap {
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      min-height: 210px;
+      margin: 12px 0;
+    }
+    .qr-canvas-wrap img,
+    .qr-canvas-wrap canvas {
+      display: block;
+      border-radius: 4px;
+    }
+    .qr-code-title {
+      font-family: var(--font-mono);
+      font-size: 18px;
+      font-weight: 600;
+      color: var(--brand-primary);
+      margin: 8px 0 4px;
+    }
+    .qr-code-sub {
+      font-size: 13px;
+      color: var(--text-secondary);
+      margin: 0;
+    }
+    .qr-url-box {
+      font-family: var(--font-mono);
+      font-size: 12px;
+      color: var(--text-secondary);
+      background: var(--surface-subtle);
+      border: 1px solid var(--border-light);
+      border-radius: var(--radius-control);
+      padding: 8px 10px;
+      word-break: break-all;
+      margin-bottom: 16px;
+    }
+    .qr-actions {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: center;
+      gap: 8px;
+    }
+
     @media (max-width: 760px) {
       .filters { grid-template-columns: 1fr; }
       .form-grid, .advanced-grid { grid-template-columns: 1fr; }
@@ -310,6 +376,7 @@
       <a class="modellame-brand" href="/" aria-label="MODELLAME">
         <img src="/static/images/brand/logo-big.png" alt="MODELLAME" />
       </a>
+      <div id="alertsBellMount"></div>
     </div>
   </header>
 
@@ -501,8 +568,34 @@
     </div>
   </div>
 
+  <!-- Modal de QR Code do Equipamento -->
+  <div class="modal-backdrop" id="qrModal" role="dialog" aria-modal="true" aria-labelledby="qrModalTitle">
+    <div class="modal qr-modal">
+      <div class="modal-header">
+        <h2 id="qrModalTitle">QR Code do Equipamento</h2>
+        <button type="button" class="btn-secondary" id="closeQrModalBtn">Fechar</button>
+      </div>
+
+      <div class="qr-label-card" id="qrLabelCard">
+        <div class="qr-label-brand">MODELLAME · SEGURANÇA</div>
+        <div class="qr-canvas-wrap" id="qrContainer"></div>
+        <div class="qr-code-title" id="qrAssetCode"></div>
+        <p class="qr-code-sub" id="qrEquipmentMeta"></p>
+      </div>
+
+      <div class="qr-url-box" id="qrUrlBox"></div>
+
+      <div class="qr-actions">
+        <button type="button" class="btn-primary" id="downloadQrBtn">Baixar PNG</button>
+        <button type="button" class="btn-secondary" id="printQrBtn">Imprimir etiqueta</button>
+        <button type="button" class="btn-secondary" id="copyQrUrlBtn">Copiar link</button>
+      </div>
+    </div>
+  </div>
+
   <div class="toast" id="toast" role="status" aria-live="polite"></div>
 
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
   <script>
     const STATUS_LABELS = {
       OK: "Em dia",
@@ -636,6 +729,7 @@
             <td class="mono">${formatDate(eq.next_maintenance_date)}</td>
             <td>
               <div class="row-actions">
+                <button type="button" class="btn-secondary" data-qr="${eq.id}">QR Code</button>
                 <button type="button" class="btn-secondary" data-edit="${eq.id}">Editar</button>
                 <a class="btn-secondary" href="${escapeHtml(eq.public_url)}" target="_blank" rel="noopener">Página ↗</a>
               </div>
@@ -643,6 +737,13 @@
           </tr>
         `;
       }).join("");
+
+      tableBody.querySelectorAll("[data-qr]").forEach((btn) => {
+        btn.addEventListener("click", () => {
+          const eq = equipmentsCache.find((item) => item.id === btn.dataset.qr);
+          if (eq) openQrModal(eq);
+        });
+      });
 
       tableBody.querySelectorAll("[data-edit]").forEach((btn) => {
         btn.addEventListener("click", () => {
@@ -773,6 +874,112 @@
     document.getElementById("cancelModalBtn").addEventListener("click", closeModal);
     modal.addEventListener("click", (e) => { if (e.target === modal) closeModal(); });
 
+    // --- Modal de QR Code ---
+    const qrModal = document.getElementById("qrModal");
+    const qrContainer = document.getElementById("qrContainer");
+    const qrAssetCode = document.getElementById("qrAssetCode");
+    const qrEquipmentMeta = document.getElementById("qrEquipmentMeta");
+    const qrUrlBox = document.getElementById("qrUrlBox");
+    let currentQrEquipment = null;
+    let currentQrUrl = "";
+
+    function openQrModal(equipment) {
+      currentQrEquipment = equipment;
+      currentQrUrl = window.location.origin + equipment.public_url;
+      qrAssetCode.textContent = equipment.asset_code;
+      const loc = [equipment.building_name, equipment.floor_name, equipment.zone_name]
+        .filter(Boolean)
+        .join(" · ");
+      qrEquipmentMeta.textContent = [equipment.equipment_type, loc].filter(Boolean).join(" — ");
+      qrUrlBox.textContent = currentQrUrl;
+
+      qrContainer.innerHTML = "";
+      if (typeof QRCode !== "undefined") {
+        new QRCode(qrContainer, {
+          text: currentQrUrl,
+          width: 200,
+          height: 200,
+          colorDark: "#222222",
+          colorLight: "#ffffff",
+          correctLevel: QRCode.CorrectLevel.M,
+        });
+      } else {
+        qrContainer.innerHTML = '<p class="muted">Não foi possível carregar o gerador de QR Code.</p>';
+      }
+
+      qrModal.classList.add("open");
+    }
+
+    function closeQrModal() {
+      qrModal.classList.remove("open");
+    }
+
+    document.getElementById("closeQrModalBtn").addEventListener("click", closeQrModal);
+    qrModal.addEventListener("click", (e) => { if (e.target === qrModal) closeQrModal(); });
+
+    document.getElementById("downloadQrBtn").addEventListener("click", () => {
+      if (!currentQrEquipment) return;
+      const canvas = qrContainer.querySelector("canvas");
+      const img = qrContainer.querySelector("img");
+      const dataUrl = canvas ? canvas.toDataURL("image/png") : (img ? img.src : null);
+      if (!dataUrl) {
+        showToast("QR Code ainda não disponível para download.");
+        return;
+      }
+      const link = document.createElement("a");
+      link.href = dataUrl;
+      link.download = `qrcode-${currentQrEquipment.asset_code}.png`;
+      document.body.appendChild(link);
+      link.click();
+      link.remove();
+      showToast("QR Code baixado em PNG.");
+    });
+
+    document.getElementById("copyQrUrlBtn").addEventListener("click", async () => {
+      if (!currentQrUrl) return;
+      try {
+        await navigator.clipboard.writeText(currentQrUrl);
+        showToast("Link público copiado.");
+      } catch {
+        showToast("Não foi possível copiar o link.");
+      }
+    });
+
+    document.getElementById("printQrBtn").addEventListener("click", () => {
+      if (!currentQrEquipment) return;
+      const canvas = qrContainer.querySelector("canvas");
+      const img = qrContainer.querySelector("img");
+      const dataUrl = canvas ? canvas.toDataURL("image/png") : (img ? img.src : "");
+      const printWin = window.open("", "_blank", "width=460,height=620");
+      if (!printWin) {
+        showToast("Permita abrir a janela de impressão.");
+        return;
+      }
+      const loc = [currentQrEquipment.building_name, currentQrEquipment.floor_name, currentQrEquipment.zone_name]
+        .filter(Boolean)
+        .join(" · ");
+      printWin.document.write(`<!doctype html><html lang="pt-PT"><head><meta charset="utf-8"><title>Etiqueta QR — ${escapeHtml(currentQrEquipment.asset_code)}</title>
+        <style>
+          body{margin:0;padding:24px;font-family:Inter,Arial,sans-serif;color:#222;display:flex;justify-content:center}
+          .label{width:280px;border:2px solid #222;border-radius:8px;padding:18px;text-align:center}
+          .brand{font-weight:800;font-size:13px;letter-spacing:.16em;border-bottom:1px solid #d5d7d9;padding-bottom:10px;margin-bottom:14px}
+          img{width:190px;height:190px;display:block;margin:0 auto 12px}
+          .code{font-family:monospace;font-size:18px;font-weight:700;margin:4px 0}
+          .meta{font-size:12px;color:#525252;margin:2px 0 10px}
+          .hint{font-size:11px;color:#525252;border-top:1px solid #e2e4e8;padding-top:8px}
+        </style></head><body>
+        <div class="label">
+          <div class="brand">MODELLAME · SEGURANÇA</div>
+          <img src="${dataUrl}" alt="QR Code ${escapeHtml(currentQrEquipment.asset_code)}" />
+          <div class="code">${escapeHtml(currentQrEquipment.asset_code)}</div>
+          <div class="meta">${escapeHtml(currentQrEquipment.equipment_type)}<br/>${escapeHtml(loc)}</div>
+          <div class="hint">Leia o QR Code para consultar manutenções ou reportar anomalias</div>
+        </div>
+        <script>window.onload = () => { window.print(); };<\/script>
+      </body></html>`);
+      printWin.document.close();
+    });
+
     ["searchInput", "filterFloor", "filterZone", "filterStatus"].forEach((id) => {
       document.getElementById(id).addEventListener("input", loadEquipments);
       document.getElementById(id).addEventListener("change", loadEquipments);
@@ -787,5 +994,6 @@
       }
     })();
   </script>
+  <script src="/static/js/alerts-bell.js"></script>
 </body>
 </html>

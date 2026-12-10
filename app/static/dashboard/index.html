@@ -10,6 +10,7 @@
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@500&family=Libre+Franklin:wght@600;700&display=swap" rel="stylesheet" />
     <link rel="stylesheet" href="/static/dashboard/styles.css" />
     <link rel="stylesheet" href="/static/dashboard/cards.css" />
+    <link rel="stylesheet" href="/static/css/alerts-bell.css" />
   </head>
   <body>
     <aside class="side-menu" id="sideMenu">
@@ -21,7 +22,10 @@
       <button class="menu-toggle" id="menuToggle" type="button" aria-label="Abrir menu">☰</button>
       <a class="brand" href="#dashboard" aria-label="modellame"><img src="/static/images/brand/logo-big.png" alt="modellame" /></a>
       <span class="building-name" id="buildingName"></span>
-      <button class="profile" type="button" id="profileButton"></button>
+      <div style="margin-left: auto; display: inline-flex; align-items: center; gap: 14px;">
+        <div id="alertsBellMount"></div>
+        <button class="profile" style="margin-left: 0;" type="button" id="profileButton"></button>
+      </div>
     </header>
     <main class="page">
       <div class="page-heading">
@@ -34,5 +38,6 @@
     <div class="toast" id="toast" role="status" aria-live="polite"></div>
     <script src="/static/dashboard/report.js"></script>
     <script src="/static/dashboard/app.js"></script>
+    <script src="/static/js/alerts-bell.js"></script>
   </body>
 </html>
