@@ -1,0 +1,17 @@
+"""Agregador central de rotas da API v1.
+
+Para adicionar um novo módulo de rotas na plataforma:
+1. Crie seu módulo em `app/modules/<nome_do_modulo>/router.py`.
+2. Importe o `router` abaixo e registre-o com `api_router.include_router(...)`.
+"""
+
+from fastapi import APIRouter
+
+from app.modules.health.router import router as health_router
+from app.modules.items.router import router as items_router
+
+api_router = APIRouter()
+
+# --- Registre aqui os routers de cada módulo ---
+api_router.include_router(health_router)
+api_router.include_router(items_router)

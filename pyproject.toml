@@ -1,0 +1,24 @@
+[project]
+name = "hackabridge"
+version = "0.1.0"
+description = "Plataforma online escalável desenvolvida para hackathon com FastAPI"
+readme = "README.md"
+requires-python = ">=3.11"
+
+[tool.ruff]
+target-version = "py311"
+line-length = 100
+exclude = [".venv", "venv", "__pycache__"]
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "UP", "B"]
+ignore = ["B008"]  # Permite Depends() nos argumentos padrão de rotas FastAPI
+
+[tool.ruff.format]
+quote-style = "double"
+indent-style = "space"
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["."]
+addopts = "-v"
