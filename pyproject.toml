@@ -1,7 +1,7 @@
 [project]
-name = "hackabridge"
+name = "soter"
 version = "0.1.0"
-description = "Plataforma online escalável desenvolvida para hackathon com FastAPI"
+description = "SOTER — Plataforma online de gestão de manutenções e segurança contra incêndios"
 readme = "README.md"
 requires-python = ">=3.11"
 dependencies = [

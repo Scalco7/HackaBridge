@@ -1,6 +1,6 @@
 # Guia para Novos Desenvolvedores (CONTRIBUTING)
 
-Bem-vindo(a) ao **HackaBridge**! Este guia explica exatamente como trabalhar no projeto em equipe de forma rápida, organizada e com o mínimo de conflitos de merge.
+Bem-vindo(a) ao **SOTER**! Este guia explica exatamente como trabalhar no projeto em equipe de forma rápida, organizada e com o mínimo de conflitos de merge.
 
 ---
 

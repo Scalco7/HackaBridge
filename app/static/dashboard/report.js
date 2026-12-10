@@ -513,6 +513,7 @@ function buildSafetyReportHtml(reportPayload) {
   return `<!doctype html><html lang="pt-PT"><head><meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <title>VI – Registos de Segurança — ${esc(building)}</title>
+    <link rel="icon" type="image/x-icon" href="${location.origin}/static/images/brand/logo.ico">
     <link rel="stylesheet" href="${location.origin}/static/dashboard/letterhead.css">
     </head><body><div class="toolbar"><div class="toolbar-left"><strong>VI – Registos de Segurança</strong><span>${esc(building)}</span></div>
     <div class="toolbar-actions"><select id="rsFilter" aria-label="Filtrar folhas do relatório">

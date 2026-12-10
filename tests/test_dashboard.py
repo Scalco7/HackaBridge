@@ -76,3 +76,5 @@ def test_dashboard_static_assets_accessible(client: TestClient) -> None:
     assert client.get("/static/dashboard/app.js").status_code == 200
     assert client.get("/static/dashboard/report.js").status_code == 200
     assert client.get("/static/images/brand/logo-big.png").status_code == 200
+    assert client.get("/static/images/brand/logo.ico").status_code == 200
+    assert client.get("/favicon.ico").status_code == 200

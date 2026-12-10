@@ -1,4 +1,4 @@
-"""Ponto de entrada (entrypoint) da aplicação HackaBridge."""
+"""Ponto de entrada (entrypoint) da aplicação SOTER."""
 
 from collections.abc import AsyncGenerator
 from contextlib import asynccontextmanager
@@ -58,6 +58,10 @@ def create_app() -> FastAPI:
     app.mount("/static", StaticFiles(directory=str(STATIC_DIR)), name="static")
     app.include_router(api_router, prefix=settings.API_V1_PREFIX)
     app.include_router(public_page_router)
+
+    @app.get("/favicon.ico", include_in_schema=False)
+    def favicon() -> FileResponse:
+        return FileResponse(STATIC_DIR / "images/brand/logo.ico", media_type="image/x-icon")
 
     @app.get("/", tags=["Root"], summary="Dashboard principal da plataforma")
     def root() -> FileResponse:

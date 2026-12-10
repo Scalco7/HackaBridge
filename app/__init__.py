@@ -1,1 +1,1 @@
-"""Pacote principal da aplicação HackaBridge."""
+"""Pacote principal da aplicação SOTER."""

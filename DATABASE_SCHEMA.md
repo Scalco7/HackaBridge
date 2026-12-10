@@ -1,4 +1,4 @@
-# Modelo de Dados — Plataforma Modellame (PostgreSQL)
+# Modelo de Dados — SOTER (PostgreSQL)
 
 Este documento descreve o esquema relacional implementado em SQLAlchemy 2.0 para **PostgreSQL** (`psycopg[binary]`), atendendo integralmente ao **Capítulo VI — Registos de Segurança das MAPS** (art. 201.º do RT-SCIE, retenção mínima de **10 anos**), visualização **2D/3D** por andares/setores, página pública por QR Code, tickets para técnico local e gestão de laudos/termos de responsabilidade sem duplicação.
 

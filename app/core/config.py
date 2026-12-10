@@ -8,14 +8,14 @@ from pydantic import SecretStr, field_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 _IS_VERCEL = bool(os.getenv("VERCEL"))
-_DEFAULT_DATABASE_URL = "sqlite:////tmp/hackabridge.db" if _IS_VERCEL else "sqlite:///./hackabridge.db"
+_DEFAULT_DATABASE_URL = "sqlite:////tmp/soter.db" if _IS_VERCEL else "sqlite:///./soter.db"
 _DEFAULT_UPLOADS_DIR = "/tmp/uploads" if _IS_VERCEL else "uploads"
 
 
 class Settings(BaseSettings):
     """Configurações carregadas automaticamente do arquivo .env e variáveis do ambiente."""
 
-    APP_NAME: str = "HackaBridge"
+    APP_NAME: str = "SOTER"
     APP_VERSION: str = "0.1.0"
     ENVIRONMENT: str = "development"
     DEBUG: bool = True

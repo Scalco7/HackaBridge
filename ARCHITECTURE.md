@@ -1,6 +1,6 @@
 # Arquitetura e Instruções para Futuras Alterações (ARCHITECTURE)
 
-Este documento define as decisões arquiteturais do **HackaBridge** e serve como referência obrigatória para futuras alterações feitas por desenvolvedores ou assistentes de IA.
+Este documento define as decisões arquiteturais do **SOTER** e serve como referência obrigatória para futuras alterações feitas por desenvolvedores ou assistentes de IA.
 
 ---
 
@@ -73,7 +73,7 @@ Todas essas exceções são capturadas pelo handler global e retornam o JSON pad
 - Caso haja mudanças incompatíveis (breaking changes) no futuro, crie `app/api/router_v2.py` e monte em `/api/v2` dentro de `app/main.py`, preservando a v1 intacta.
 
 ### 2.5 Evolução do Banco de Dados
-- **Fase Hackathon (atual):** SQLite (`sqlite:///./hackabridge.db`) com criação automática de tabelas via `init_db()` no startup.
+- **Fase Hackathon (atual):** SQLite (`sqlite:///./soter.db`) com criação automática de tabelas via `init_db()` no startup.
 - **Fase Produção / Escalada:**
   1. Troque `DATABASE_URL` no `.env` para PostgreSQL (ex.: `postgresql+psycopg://...`) e adicione o driver (`psycopg[binary]`) ao `requirements.txt`.
   2. Introduza **Alembic** para migrations versionadas (apontando `target_metadata = Base.metadata` com `import app.modules`).

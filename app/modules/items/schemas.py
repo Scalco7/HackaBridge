@@ -8,7 +8,7 @@ from pydantic import BaseModel, ConfigDict, Field
 class ItemBase(BaseModel):
     """Campos comuns de um item."""
 
-    title: str = Field(..., min_length=2, max_length=120, examples=["Projeto HackaBridge"])
+    title: str = Field(..., min_length=2, max_length=120, examples=["Projeto SOTER"])
     description: str | None = Field(
         default=None,
         max_length=1000,
