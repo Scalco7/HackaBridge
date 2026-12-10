@@ -7,9 +7,8 @@ from pathlib import Path
 
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
-from fastapi.staticfiles import StaticFiles
 from fastapi.responses import FileResponse
-from app.modules.dashboard.router import STATIC
+from fastapi.staticfiles import StaticFiles
 
 from app.api.router import api_router
 from app.core.config import settings
@@ -55,15 +54,11 @@ def create_app() -> FastAPI:
     register_exception_handlers(app)
     app.mount("/static", StaticFiles(directory=str(STATIC_DIR)), name="static")
     app.include_router(api_router, prefix=settings.API_V1_PREFIX)
-<<<<<<< HEAD
-    app.mount("/static", StaticFiles(directory=STATIC), name="static")
-=======
     app.include_router(public_page_router)
->>>>>>> main
 
-    @app.get("/", tags=["Root"], summary="Informações básicas da plataforma")
+    @app.get("/", tags=["Root"], summary="Dashboard principal da plataforma")
     def root() -> FileResponse:
-        return FileResponse(STATIC / "dashboard/index.html")
+        return FileResponse(STATIC_DIR / "dashboard/index.html")
 
     return app
 

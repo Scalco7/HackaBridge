@@ -1,18 +1,3 @@
-// Mockdata temporária. A camada de dados pode ser substituída por chamadas à API FastAPI.
-const mockData = {
-  building: 'Edifício Atlântico', manager: 'Mariana Silva', date: '10 de dezembro de 2026',
-  incidents: [
-    { id: 'PCF-014', equipment: 'Porta corta-fogo', location: 'Piso 1 · corredor norte', description: 'Não fecha totalmente de forma automática.', reportedAt: '08 dez 2026', priority: 'Urgente' },
-    { id: 'EXT-001', equipment: 'Extintor de pó ABC', location: 'Piso 1 · bloco D', description: 'Pó extintor visível na parte exterior.', reportedAt: '06 dez 2026', priority: 'Urgente' },
-    { id: 'BIA-003', equipment: 'Boca de incêndio armada', location: 'Piso 0 · átrio principal', description: 'Vidro de proteção partido.', reportedAt: '04 dez 2026', priority: 'Pendente' },
-  ],
-  maintenance: [
-    { id: 'EXT-001—012', equipment: 'Extintores · Piso 1', location: '12 equipamentos', dueDate: '15 jan 2027', daysUntil: 36 },
-    { id: 'CA-001', equipment: 'Central de alarme', location: '1 equipamento', dueDate: '02 fev 2027', daysUntil: 54 },
-    { id: 'PCF-001—018', equipment: 'Portas corta-fogo', location: '18 equipamentos', dueDate: '18 fev 2027', daysUntil: 70 },
-  ], history: [],
-};
-
 async function getDashboardData() {
   // Integração: GET /api/v1/buildings/current/dashboard
   const response = await fetch('/api/v1/dashboard/data');
@@ -85,14 +70,7 @@ function showHistory() {
 }
 
 document.querySelector('[data-view="dashboard"]').onclick = () => { closeResolution(); document.querySelector('#sideMenu').classList.remove('open'); };
-document.querySelector('#reportButton').onclick = () => {
-  const report = window.open('', '_blank');
-  if (!report) return notify('Permita abrir o relatório numa nova janela.');
-  const rows = [...data.incidents.map(item => ({...item, work: 'Avaria aberta: ' + item.description})), ...data.history];
-  report.document.write(`<!doctype html><html lang="pt"><title>Relatório de segurança</title><style>body{font:15px Arial;max-width:900px;margin:50px auto;color:#222}article{border-bottom:1px solid #ccc;padding:18px 0}button{padding:10px}@media print{button{display:none}}</style><h1>Relatório de segurança contra incêndios</h1><h2>${safe(data.building)}</h2><p>Emitido em ${new Date().toLocaleDateString('pt-PT')}</p><button onclick="print()">Imprimir / Guardar PDF</button>${rows.map(item => `<article><h3>${safe(item.equipment)} · ${safe(item.id)}</h3><p>Localização: ${safe(item.location)}</p><p>${safe(item.work)}</p><p>${safe(item.resolvedAt || item.reportedAt || '')} · ${safe(item.provider || '')}</p><p>${safe(item.materials || '')} ${safe(item.notes || '')}</p></article>`).join('')}<h2>Manutenções previstas</h2>${data.maintenance.map(item => `<p>${safe(item.equipment)} · ${safe(item.id)} — ${safe(item.dueDate)}</p>`).join('')}</html>`);
-  report.document.close();
-};
-document.querySelector('#historyButton').onclick = showHistory;
+document.querySelector('#historyButton').onclick = () => { showHistory(); document.querySelector('#sideMenu').classList.remove('open'); };
 document.querySelector('#reportButton').onclick = () => {
   if (!data) return notify('Aguarde o carregamento dos dados.');
   if (!generateSafetyReport(data)) notify('Permita abrir o relatório numa nova janela.');
