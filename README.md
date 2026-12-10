@@ -59,13 +59,14 @@ SOTER/
 
 ## Setup Rápido
 
-### 1. Criar e ativar o ambiente virtual
+### 1. Criar o ambiente virtual
 
 **Windows (PowerShell):**
 ```powershell
 python -m venv .venv
-.\.venv\Scripts\Activate.ps1
 ```
+
+No PowerShell, use o executável do ambiente virtual diretamente. Isso evita depender da permissão para executar scripts de ativação.
 
 **Linux / macOS:**
 ```bash
@@ -75,13 +76,19 @@ source .venv/bin/activate
 
 ### 2. Instalar dependências
 
+**Windows (PowerShell):**
+```powershell
+.\.venv\Scripts\python.exe -m pip install -r requirements-dev.txt
+```
+
+**Linux / macOS:**
 ```bash
 pip install -r requirements-dev.txt
 ```
 
 ### 3. Configurar variáveis de ambiente
 
-Copie o arquivo `.env.example` para `.env`:
+Copie o arquivo `.env.example` para `.env`. A configuração inicial usa SQLite local e cria o banco automaticamente; só escolha PostgreSQL se o servidor estiver instalado e ativo.
 
 **Windows (PowerShell):**
 ```powershell
@@ -95,7 +102,15 @@ cp .env.example .env
 
 ### 4. Rodar o servidor em modo desenvolvimento
 
+**Windows (PowerShell):**
+```powershell
+.\.venv\Scripts\python.exe -m scripts.seed_scie_map_demo
+.\.venv\Scripts\python.exe -m uvicorn app.main:app --reload
+```
+
+**Linux / macOS:**
 ```bash
+python -m scripts.seed_scie_map_demo
 uvicorn app.main:app --reload
 ```
 
@@ -128,3 +143,13 @@ ruff format .
 - **Vai alterar a estrutura ou adicionar novas camadas?** Leia o [ARCHITECTURE.md](ARCHITECTURE.md) com as regras e convenções oficiais do projeto.
 - **Vai desenvolver telas, componentes ou relatórios?** Siga o [BRAND_IDENTITY.md](BRAND_IDENTITY.md) com a identidade visual oficial da plataforma **modellame**.
 - **Vai trabalhar com banco de dados ou criar endpoints de domínio?** Consulte o [DATABASE_SCHEMA.md](DATABASE_SCHEMA.md) com o diagrama ER e todas as tabelas PostgreSQL.
+
+## Plantas 2D e gémeo digital 3D
+
+- A página interativa está disponível em `/plantas`; abre primeiro a planta 2D e separa os andares em camadas.
+- O endpoint `GET /api/v1/digital-twin/buildings` reúne a planta, os equipamentos públicos, os estados, as datas de manutenção e os registos associados, sem devolver contactos de relatores nem texto livre de ocorrências.
+- A página atualiza os dados a cada 5 segundos. O estado considera anomalias abertas, datas vencidas e a janela de aviso de 60 dias.
+- `floors.plan_2d_url`, `plan_2d_width` e `plan_2d_height` definem a planta e a escala. As coordenadas 2D podem ser normalizadas entre 0 e 1 ou estar em metros, com origem no canto inferior esquerdo.
+- Um modelo BIM `GLB` ou `GLTF` pode ser associado a `buildings.model_3d_url` ou `floors.model_3d_url`. Para localizar os equipamentos no 3D, registe `pos_3d_x`, `pos_3d_y` e `pos_3d_z`; as fichas mostram o código, estado, vencimentos e registos recentes.
+- Os nomes curtos dos marcadores usam `EX` para extintores e `CF` para portas corta-fogo, preservando `asset_code` na ficha técnica.
+- Para carregar os dois pisos e os 26 equipamentos de demonstração da planta fornecida, execute `python -m scripts.seed_scie_map_demo`. O conjunto é ilustrativo e pode ser substituído pelos registos do edifício real.
