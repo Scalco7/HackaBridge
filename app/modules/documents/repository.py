@@ -29,7 +29,7 @@ class DocumentRepository:
     def save(self, document: Document) -> Document:
         try:
             if not self.db.get(Entity, DEMO_ENTITY):
-                self.db.add(Entity(id=DEMO_ENTITY, name="Demonstração modellame"))
+                self.db.add(Entity(id=DEMO_ENTITY, name="Demonstração SOTER"))
                 self.db.flush()
             if not self.db.get(Building, DEMO_BUILDING):
                 self.db.add(

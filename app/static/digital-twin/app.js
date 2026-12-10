@@ -1,4 +1,12 @@
 const refreshEveryMs = 5000;
+const initialParams = new URLSearchParams(window.location.search);
+const initialQuery = {
+  view: initialParams.get('view') === '3d' ? '3d' : initialParams.get('view') === '2d' ? '2d' : null,
+  building: initialParams.get('building'),
+  floor: initialParams.get('floor'),
+  equipment: initialParams.get('equipment'),
+  applied: false,
+};
 const state = {
   buildings: [],
   buildingId: null,
@@ -171,6 +179,7 @@ async function loadData({ preserveSelection = true, manual = false } = {}) {
     const oldBuilding = state.buildingId;
     const oldFloor = state.floorId;
     const oldSelected = state.selectedId;
+    const isFirstLoad = !state.initialLoaded;
     state.buildings = incoming;
     state.initialLoaded = true;
     const summaryBar = byId('summaryBar');
@@ -181,13 +190,48 @@ async function loadData({ preserveSelection = true, manual = false } = {}) {
       render();
       return;
     }
-    if (!state.buildings.some((building) => building.id === oldBuilding)) state.buildingId = state.buildings[0].id;
-    else state.buildingId = oldBuilding;
-    const floors = state.building?.floors ?? [];
-    state.floorId = floors.some((floor) => floor.id === oldFloor) ? oldFloor : floors[0]?.id ?? null;
-    const selectedStillExists = allEquipment().some((equipment) => equipment.id === oldSelected);
-    state.selectedId = preserveSelection && selectedStillExists ? oldSelected : null;
+
+    if (isFirstLoad && !initialQuery.applied) {
+      initialQuery.applied = true;
+      const matchedBuilding = initialQuery.building
+        ? state.buildings.find((b) => b.id === initialQuery.building)
+        : null;
+      state.buildingId = matchedBuilding ? matchedBuilding.id : state.buildings[0].id;
+      const floors = state.building?.floors ?? [];
+      const matchedFloor = initialQuery.floor
+        ? floors.find((f) => f.id === initialQuery.floor || String(f.level_number) === initialQuery.floor)
+        : null;
+      state.floorId = matchedFloor ? matchedFloor.id : floors[0]?.id ?? null;
+      if (matchedFloor) state.modelFloorView = Number(matchedFloor.level_number) || null;
+      if (initialQuery.equipment) {
+        const matchedEq = allEquipment().find(
+          (eq) => eq.id === initialQuery.equipment || eq.asset_code === initialQuery.equipment
+        );
+        if (matchedEq) {
+          state.selectedId = matchedEq.id;
+          const ownerFloor = floors.find((f) => f.equipments.some((e) => e.id === matchedEq.id));
+          if (ownerFloor) {
+            state.floorId = ownerFloor.id;
+            state.modelFloorView = Number(ownerFloor.level_number) || null;
+          }
+        }
+      }
+      if (initialQuery.view) {
+        setView(initialQuery.view);
+      }
+    } else {
+      if (!state.buildings.some((building) => building.id === oldBuilding)) state.buildingId = state.buildings[0].id;
+      else state.buildingId = oldBuilding;
+      const floors = state.building?.floors ?? [];
+      state.floorId = floors.some((floor) => floor.id === oldFloor) ? oldFloor : floors[0]?.id ?? null;
+      const selectedStillExists = allEquipment().some((equipment) => equipment.id === oldSelected);
+      state.selectedId = preserveSelection && selectedStillExists ? oldSelected : null;
+    }
     render();
+    if (state.view === '3d' && state.selectedId) {
+      const item = allEquipment().find((eq) => eq.id === state.selectedId);
+      if (item) focusModel(item);
+    }
   } finally {
     state.inFlight = false;
     if (refreshBtn) refreshBtn.classList.remove('is-spinning');
@@ -511,6 +555,9 @@ byId('mapViewport').addEventListener('pointerup', () => { state.dragging = false
 byId('mapViewport').addEventListener('pointercancel', () => { state.dragging = false; byId('mapViewport').classList.remove('dragging'); });
 document.addEventListener('visibilitychange', () => { if (!document.hidden) loadData(); });
 window.addEventListener('focus', () => loadData());
+if (initialQuery.view === '3d') {
+  setView('3d');
+}
 loadData().catch((error) => {
   hideMapLoader();
   byId('loadError').hidden = false;

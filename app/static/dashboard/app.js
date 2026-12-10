@@ -112,7 +112,7 @@ function renderDashboard() {
               ? `<button class="text-button btn-with-icon" type="button" data-maintain="${safe(item.id)}"><span>Registar</span><i data-lucide="arrow-right" width="13" height="13"></i></button>`
               : '';
           return `
-            <article class="equipment-card" data-expand-card tabindex="0" aria-expanded="false">
+            <article class="equipment-card" data-expand-card data-card-code="${safe(item.id)}" tabindex="0" aria-expanded="false">
               <div class="card-top">
                 <div class="card-top-left">
                   ${tone !== 'green' ? `<input type="checkbox" class="row-select" aria-label="Selecionar ${safe(item.id)}" ${tone === 'red' ? 'data-incident-select' : 'data-maint-select'}="${safe(item.id)}">` : ''}
@@ -200,6 +200,11 @@ function renderDashboard() {
         toggleCard();
       }
     });
+    const cardCode = card.dataset.cardCode;
+    if (cardCode) {
+      card.addEventListener('mouseenter', () => highlightMiniPlanPin(cardCode));
+      card.addEventListener('mouseleave', () => highlightMiniPlanPin(null));
+    }
   });
 
   dashboard.querySelectorAll('[data-resolve]').forEach(button => button.onclick = (e) => { e.stopPropagation(); openResolution([button.dataset.resolve]); });
@@ -328,6 +333,8 @@ async function openInterventionForm(ids, mode) {
       </div>`;
   }
 
+  const dashboardGridEl = document.querySelector('#dashboardGrid');
+  if (dashboardGridEl) dashboardGridEl.hidden = true;
   dashboard.hidden = true;
   if (quickActionsBar) quickActionsBar.hidden = true;
   resolution.hidden = false;
@@ -599,6 +606,8 @@ function openMaintenance(ids) {
 
 function closeResolution() {
   resolution.hidden = true;
+  const dashboardGridEl = document.querySelector('#dashboardGrid');
+  if (dashboardGridEl) dashboardGridEl.hidden = false;
   dashboard.hidden = false;
   if (quickActionsBar) quickActionsBar.hidden = false;
   renderDashboard();
@@ -983,7 +992,183 @@ if (firefighterReportForm) {
   };
 }
 
+// --- Mini-Planta 2D no canto do Dashboard (clique abre o Modelo 3D) ---
+const miniPlanState = {
+  building: null,
+  floorId: null,
+};
+
+function miniPinStatusClass(status) {
+  return ({ OK: 'ok', DUE_SOON: 'due', OVERDUE: 'overdue', CRITICAL: 'critical', INACTIVE: 'missing', MISSING_INFO: 'missing' })[status] || 'missing';
+}
+
+function miniPinPosition(equipment, floor) {
+  const x = Number(equipment.pos_2d_x);
+  const y = Number(equipment.pos_2d_y);
+  if (!Number.isFinite(x) || !Number.isFinite(y)) return null;
+  if (x >= 0 && x <= 1 && y >= 0 && y <= 1) return { left: x * 100, top: (1 - y) * 100 };
+  const width = Number(floor?.plan_2d_width) || 28;
+  const height = Number(floor?.plan_2d_height) || 26;
+  return {
+    left: Math.max(0, Math.min(100, (x / width) * 100)),
+    top: Math.max(0, Math.min(100, (1 - y / height) * 100)),
+  };
+}
+
+function buildMiniPlanUrl(view, equipmentId = null) {
+  const floor = miniPlanState.building?.floors.find((f) => f.id === miniPlanState.floorId);
+  const params = new URLSearchParams({ view });
+  if (miniPlanState.building?.id) params.set('building', miniPlanState.building.id);
+  if (floor?.level_number != null) params.set('floor', String(floor.level_number));
+  if (equipmentId) params.set('equipment', equipmentId);
+  return `/plantas?${params.toString()}`;
+}
+
+function highlightMiniPlanPin(assetCode) {
+  const pinsWrap = document.querySelector('#miniPlanPins');
+  if (!pinsWrap) return;
+  const norm = (v) => String(v ?? '').replace(/[^a-z0-9]/gi, '').toUpperCase();
+  const target = assetCode ? norm(assetCode) : '';
+  pinsWrap.querySelectorAll('.mini-plan-pin').forEach((pin) => {
+    const match = Boolean(target && norm(pin.dataset.assetCode) === target);
+    pin.classList.toggle('highlighted', match);
+  });
+}
+
+function renderMiniPlan() {
+  const aside = document.querySelector('#miniPlanAside');
+  const titleEl = document.querySelector('#miniPlanFloorTitle');
+  const floorsEl = document.querySelector('#miniPlanFloors');
+  const skeletonEl = document.querySelector('#miniPlanSkeleton');
+  const worldEl = document.querySelector('#miniPlanWorld');
+  const imgEl = document.querySelector('#miniPlanImage');
+  const pinsEl = document.querySelector('#miniPlanPins');
+  const statsEl = document.querySelector('#miniPlanStats');
+  const open3dLink = document.querySelector('#miniPlanOpen3d');
+  const open2dLink = document.querySelector('#miniPlanOpen2d');
+
+  if (!aside || !miniPlanState.building) return;
+  const floors = miniPlanState.building.floors || [];
+  const floor = floors.find((f) => f.id === miniPlanState.floorId) || floors[0];
+  if (!floor) {
+    aside.hidden = true;
+    return;
+  }
+  miniPlanState.floorId = floor.id;
+
+  if (titleEl) titleEl.textContent = floor.name || `Piso ${floor.level_number}`;
+  if (floorsEl) {
+    floorsEl.innerHTML = floors.map((f) => `
+      <button
+        type="button"
+        class="mini-floor-btn ${f.id === floor.id ? 'active' : ''}"
+        data-mini-floor="${safe(f.id)}"
+        aria-pressed="${f.id === floor.id}"
+      >P${safe(f.level_number)}</button>
+    `).join('');
+    floorsEl.querySelectorAll('[data-mini-floor]').forEach((btn) => {
+      btn.addEventListener('click', (event) => {
+        event.stopPropagation();
+        miniPlanState.floorId = btn.dataset.miniFloor;
+        renderMiniPlan();
+      });
+    });
+  }
+
+  const imageUrl = floor.plan_2d_url || (floor.level_number === 2 ? '/static/maps/piso-2.png' : '/static/maps/piso-1.png');
+  if (imgEl && imgEl.getAttribute('src') !== imageUrl) {
+    if (skeletonEl) skeletonEl.hidden = false;
+    if (worldEl) worldEl.hidden = true;
+    imgEl.onload = () => {
+      if (skeletonEl) skeletonEl.hidden = true;
+      if (worldEl) worldEl.hidden = false;
+    };
+    imgEl.src = imageUrl;
+    if (imgEl.complete && imgEl.naturalWidth > 0) {
+      if (skeletonEl) skeletonEl.hidden = true;
+      if (worldEl) worldEl.hidden = false;
+    }
+  } else {
+    if (skeletonEl) skeletonEl.hidden = true;
+    if (worldEl) worldEl.hidden = false;
+  }
+
+  const eqs = floor.equipments || [];
+  if (pinsEl) {
+    pinsEl.innerHTML = eqs.map((eq) => {
+      const pos = miniPinPosition(eq, floor);
+      if (!pos) return '';
+      const cls = miniPinStatusClass(eq.status);
+      return `<button
+        type="button"
+        class="mini-plan-pin ${cls}"
+        style="left:${pos.left}%;top:${pos.top}%"
+        data-asset-code="${safe(eq.asset_code)}"
+        data-eq-id="${safe(eq.id)}"
+        title="${safe(eq.asset_code)} — ${safe(eq.equipment_type)} (${safe(eq.status_label)}) · Clique para abrir em 3D"
+        aria-label="Abrir ${safe(eq.asset_code)} no modelo 3D"
+      ></button>`;
+    }).join('');
+    pinsEl.querySelectorAll('.mini-plan-pin').forEach((pin) => {
+      pin.addEventListener('click', (event) => {
+        event.stopPropagation();
+        window.location.href = buildMiniPlanUrl('3d', pin.dataset.eqId);
+      });
+    });
+  }
+
+  if (statsEl) {
+    const critical = eqs.filter((e) => e.status === 'CRITICAL' || e.status === 'OVERDUE').length;
+    const due = eqs.filter((e) => e.status === 'DUE_SOON').length;
+    const ok = eqs.filter((e) => e.status === 'OK').length;
+    statsEl.innerHTML = `
+      ${critical ? `<span class="mini-stat critical"><i></i>${critical} avaria${critical > 1 ? 's' : ''}</span>` : ''}
+      ${due ? `<span class="mini-stat due"><i></i>${due} a vencer</span>` : ''}
+      <span class="mini-stat ok"><i></i>${ok} em dia</span>
+    `;
+  }
+
+  if (open3dLink) open3dLink.href = buildMiniPlanUrl('3d');
+  if (open2dLink) open2dLink.href = buildMiniPlanUrl('2d');
+}
+
+async function initMiniPlanWidget() {
+  const stage = document.querySelector('#miniPlanStage');
+  const aside = document.querySelector('#miniPlanAside');
+  if (!stage || !aside) return;
+
+  const open3d = () => {
+    window.location.href = buildMiniPlanUrl('3d');
+  };
+  stage.addEventListener('click', open3d);
+  stage.addEventListener('keydown', (event) => {
+    if (event.key === 'Enter' || event.key === ' ') {
+      event.preventDefault();
+      open3d();
+    }
+  });
+
+  try {
+    const res = await fetch('/api/v1/digital-twin/buildings', { cache: 'no-store' });
+    if (!res.ok) throw new Error('Falha ao carregar planta 2D');
+    const buildings = await res.json();
+    if (!Array.isArray(buildings) || !buildings.length) {
+      aside.hidden = true;
+      return;
+    }
+    // Prefere edifício que já possua pisos e equipamentos com coordenadas
+    const chosen = buildings.find((b) => (b.floors || []).some((f) => (f.equipments || []).length > 0)) || buildings[0];
+    miniPlanState.building = chosen;
+    miniPlanState.floorId = chosen.floors?.[0]?.id || null;
+    renderMiniPlan();
+    refreshIcons();
+  } catch {
+    aside.hidden = true;
+  }
+}
+
 refreshIcons();
+initMiniPlanWidget();
 getDashboardData().then((result) => {
   data = result;
   renderDashboard();

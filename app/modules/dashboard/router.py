@@ -143,7 +143,7 @@ def dashboard_report_data(db: Session = Depends(get_db)) -> dict:
     ]
     return {
         "building": building.name if building else "CENTRO OFTALMOLÓGICO DE BRAGANÇA",
-        "elaborating_entity": "MODELLAME · ENGENHARIA",
+        "elaborating_entity": "SOTER · ENGENHARIA",
         "elaboration_date": f"{months_pt[now.month - 1]} {now.year}",
         "edition": f"N.º 1 de {now.year}",
         "records_by_group": grouped,

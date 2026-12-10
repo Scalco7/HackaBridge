@@ -37,7 +37,7 @@ function buildSafetyReportHtml(reportPayload) {
   const esc = value => String(value ?? '').replace(/[&<>"']/g,
     c => ({'&':'&amp;', '<':'&lt;', '>':'&gt;', '"':'&quot;', "'":'&#39;'}[c]));
   const building = String(reportPayload.building || 'Edifício não identificado').toUpperCase();
-  const elaboratingEntity = reportPayload.elaborating_entity || 'MODELLAME · ENGENHARIA';
+  const elaboratingEntity = reportPayload.elaborating_entity || 'SOTER · ENGENHARIA';
   const elaborationDate = reportPayload.elaboration_date || new Date().toLocaleDateString('pt-PT');
   const edition = reportPayload.edition || 'Não indicada';
   const recordsByGroup = reportPayload.records_by_group || {};
@@ -511,7 +511,7 @@ function buildSafetyReportHtml(reportPayload) {
     });
   }
 
-  const masthead = `<header class="report-masthead"><img src="${location.origin}/static/images/brand/logo-big.png" alt="modellame"><div><strong>MODELLAME</strong><small>ENGENHARIA · SEGURANÇA CONTRA INCÊNDIOS</small></div></header>`;
+  const masthead = `<header class="report-masthead"><img src="${location.origin}/static/images/brand/logo-big.png" alt="SOTER"><div><strong>SOTER</strong><small>ENGENHARIA · SEGURANÇA CONTRA INCÊNDIOS</small></div></header>`;
   return `<!doctype html><html lang="pt-PT"><head><meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <title>VI – Registos de Segurança — ${esc(building)}</title>
