@@ -12,6 +12,7 @@
   />
   <link rel="stylesheet" href="/static/css/design-tokens.css" />
   <link rel="stylesheet" href="/static/css/layout.css" />
+  <link rel="stylesheet" href="/static/css/alerts-bell.css" />
   <style>
     :root { --page-max-width: 1120px; }
     * { box-sizing: border-box; }
@@ -310,6 +311,7 @@
       <a class="modellame-brand" href="/" aria-label="MODELLAME">
         <img src="/static/images/brand/logo-big.png" alt="MODELLAME" />
       </a>
+      <div id="alertsBellMount"></div>
     </div>
   </header>
 
@@ -787,5 +789,6 @@
       }
     })();
   </script>
+  <script src="/static/js/alerts-bell.js"></script>
 </body>
 </html>
