@@ -11,7 +11,9 @@
     rel="stylesheet"
   />
   <link rel="stylesheet" href="/static/css/design-tokens.css" />
+  <link rel="stylesheet" href="/static/css/layout.css" />
   <style>
+    :root { --page-max-width: 560px; }
     * { box-sizing: border-box; }
     body {
       margin: 0;
@@ -22,39 +24,9 @@
       background-color: var(--surface-subtle);
       min-height: 100vh;
     }
-    .topbar {
-      background-color: var(--brand-primary);
-      color: #ffffff;
-      padding: 14px 20px;
-    }
-    .topbar-inner {
-      max-width: 560px;
-      margin: 0 auto;
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-    }
-    .brand {
-      display: inline-flex;
-      align-items: center;
-      gap: 10px;
-      color: #ffffff;
-      text-decoration: none;
-    }
-    .brand-wordmark {
-      font-family: var(--font-display);
-      font-weight: 800;
-      font-size: 16px;
-      letter-spacing: 0.14em;
-    }
-    .back-link {
-      color: #d4d4d4;
-      text-decoration: none;
-      font-size: 14px;
-    }
     .container {
       max-width: 560px;
-      margin: 24px auto;
+      margin: 20px auto;
       padding: 0 16px 32px;
     }
     .card {
@@ -242,21 +214,25 @@
   </style>
 </head>
 <body>
-  <header class="topbar">
-    <div class="topbar-inner">
-      <a href="/p/equipment/{{ equipment.public_token }}" class="brand">
-        <svg width="24" height="22" viewBox="0 0 28 24" fill="none" aria-hidden="true">
-          <polygon points="6,2 22,2 26,22 2,22" stroke="#FFFFFF" stroke-width="2" />
-          <line x1="9" y1="22" x2="14" y2="2" stroke="#FFFFFF" stroke-width="1.5" />
-          <line x1="19" y1="22" x2="14" y2="2" stroke="#FFFFFF" stroke-width="1.5" />
-        </svg>
-        <span class="brand-wordmark">MODELLAME</span>
+  <header class="modellame-topbar">
+    <div class="modellame-topbar-inner">
+      <a href="/p/equipment/{{ equipment.public_token }}" class="modellame-brand" aria-label="MODELLAME">
+        <img src="/static/images/brand/logo-big.png" alt="MODELLAME" />
       </a>
-      <a href="/p/equipment/{{ equipment.public_token }}" class="back-link">← Equipamento</a>
     </div>
   </header>
 
   <main class="container">
+    {% if not success %}
+    <div class="page-back-bar">
+      <a href="/p/equipment/{{ equipment.public_token }}/report" class="page-back-link">
+        <svg width="16" height="16" viewBox="0 0 20 20" fill="none" aria-hidden="true">
+          <path d="M12.5 5L7.5 10L12.5 15" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" />
+        </svg>
+        <span>Voltar</span>
+      </a>
+    </div>
+    {% endif %}
     <section class="card">
       <div class="meta-row">
         <span class="pill">{{ equipment.asset_code }}</span>

@@ -7,16 +7,25 @@ import uuid
 from sqlalchemy.orm import Session
 
 from app.core.config import settings
-from app.core.exceptions import AppException, NotFoundError
+from app.core.exceptions import AppException, ConflictError, NotFoundError
 from app.modules.equipments.models import Equipment, EquipmentStatus
 from app.modules.equipments.repository import EquipmentRepository
 from app.modules.equipments.schemas import (
+    BuildingOption,
     EquipmentCreate,
+    EquipmentDetailResponse,
+    EquipmentFormOptionsResponse,
+    EquipmentResponse,
+    EquipmentUpdate,
+    FloorOption,
+    ParentEquipmentOption,
     PublicAnomalyReportCreate,
     PublicAnomalyReportResponse,
     PublicEquipmentResponse,
     PublicMaintenanceEvent,
     PublicMaintenancePlanItem,
+    SystemOption,
+    ZoneOption,
 )
 from app.modules.safety_records.models import AnomalySeverity
 
@@ -37,13 +46,128 @@ class EquipmentService:
     def __init__(self, db: Session) -> None:
         self.repository = EquipmentRepository(db)
 
-    def list_equipments(
-        self, building_id: uuid.UUID | None = None, skip: int = 0, limit: int = 20
-    ) -> tuple[list[Equipment], int]:
-        return self.repository.list_all(building_id=building_id, skip=skip, limit=limit)
+    def _to_detail_response(
+        self, equipment: Equipment, building=None, system=None, floor=None, zone=None
+    ) -> EquipmentDetailResponse:
+        base = EquipmentResponse.model_validate(equipment).model_dump()
+        public_key = equipment.qr_code or str(equipment.public_token)
+        return EquipmentDetailResponse(
+            **base,
+            building_name=building.name if building else None,
+            system_name=system.name if system else None,
+            system_type=system.system_type if system else None,
+            floor_name=floor.name if floor else None,
+            zone_name=zone.name if zone else None,
+            public_url=f"/p/equipment/{public_key}",
+        )
 
-    def create_equipment(self, data: EquipmentCreate) -> Equipment:
-        return self.repository.create(data)
+    def list_equipments(
+        self,
+        *,
+        building_id: uuid.UUID | None = None,
+        floor_id: uuid.UUID | None = None,
+        zone_id: uuid.UUID | None = None,
+        status: EquipmentStatus | None = None,
+        search: str | None = None,
+        skip: int = 0,
+        limit: int = 50,
+    ) -> tuple[list[EquipmentDetailResponse], int]:
+        rows, total = self.repository.list_all(
+            building_id=building_id,
+            floor_id=floor_id,
+            zone_id=zone_id,
+            status=status,
+            search=search,
+            skip=skip,
+            limit=limit,
+        )
+        items = [
+            self._to_detail_response(eq, building, system, floor, zone)
+            for eq, building, system, floor, zone in rows
+        ]
+        return items, total
+
+    def get_equipment_detail(self, equipment_id: uuid.UUID) -> EquipmentDetailResponse:
+        equipment = self.repository.get_by_id(equipment_id)
+        if not equipment:
+            raise NotFoundError(f"Equipamento {equipment_id} não encontrado.")
+        building, system, floor, zone = self.repository.get_context_names(equipment)
+        return self._to_detail_response(equipment, building, system, floor, zone)
+
+    def create_equipment(self, data: EquipmentCreate) -> EquipmentDetailResponse:
+        if self.repository.get_by_building_and_asset_code(data.building_id, data.asset_code):
+            raise ConflictError(
+                f"Já existe um equipamento com o código '{data.asset_code}' neste edifício."
+            )
+        if data.qr_code and self.repository.get_by_qr_code(data.qr_code):
+            raise ConflictError(f"O código QR '{data.qr_code}' já está em uso por outro equipamento.")
+
+        equipment = self.repository.create(data)
+        building, system, floor, zone = self.repository.get_context_names(equipment)
+        return self._to_detail_response(equipment, building, system, floor, zone)
+
+    def update_equipment(
+        self, equipment_id: uuid.UUID, data: EquipmentUpdate
+    ) -> EquipmentDetailResponse:
+        equipment = self.repository.get_by_id(equipment_id)
+        if not equipment:
+            raise NotFoundError(f"Equipamento {equipment_id} não encontrado.")
+
+        if data.parent_equipment_id and data.parent_equipment_id == equipment.id:
+            raise AppException("Um equipamento não pode ser associado a si mesmo como central pai.")
+
+        if data.asset_code and data.asset_code.strip().lower() != equipment.asset_code.lower():
+            existing = self.repository.get_by_building_and_asset_code(
+                equipment.building_id, data.asset_code
+            )
+            if existing and existing.id != equipment.id:
+                raise ConflictError(
+                    f"Já existe um equipamento com o código '{data.asset_code}' neste edifício."
+                )
+
+        if data.qr_code and data.qr_code != equipment.qr_code:
+            existing_qr = self.repository.get_by_qr_code(data.qr_code)
+            if existing_qr and existing_qr.id != equipment.id:
+                raise ConflictError(
+                    f"O código QR '{data.qr_code}' já está em uso por outro equipamento."
+                )
+
+        updated = self.repository.update(equipment, data)
+        building, system, floor, zone = self.repository.get_context_names(updated)
+        return self._to_detail_response(updated, building, system, floor, zone)
+
+    def get_form_options(self) -> EquipmentFormOptionsResponse:
+        buildings, systems, floors, zones, parents = self.repository.get_form_options()
+        return EquipmentFormOptionsResponse(
+            buildings=[BuildingOption(id=b.id, name=b.name, code=b.code) for b in buildings],
+            systems=[
+                SystemOption(
+                    id=s.id, building_id=s.building_id, name=s.name, system_type=s.system_type
+                )
+                for s in systems
+            ],
+            floors=[
+                FloorOption(
+                    id=f.id, building_id=f.building_id, name=f.name, level_number=f.level_number
+                )
+                for f in floors
+            ],
+            zones=[
+                ZoneOption(
+                    id=z.id, building_id=z.building_id, floor_id=z.floor_id, name=z.name, code=z.code
+                )
+                for z in zones
+            ],
+            parent_equipments=[
+                ParentEquipmentOption(
+                    id=p.id,
+                    building_id=p.building_id,
+                    asset_code=p.asset_code,
+                    equipment_type=p.equipment_type,
+                )
+                for p in parents
+            ],
+        )
 
     def _resolve_public_equipment(self, identifier: str) -> Equipment:
         """Resolve equipamento por UUID (`public_token`) ou string de `qr_code`."""

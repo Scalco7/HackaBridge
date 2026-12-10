@@ -3,12 +3,12 @@
 from datetime import datetime, timezone
 import uuid
 
-from sqlalchemy import func, select
+from sqlalchemy import func, or_, select
 from sqlalchemy.orm import Session
 
 from app.modules.documents.models import Document, DocumentType, ExtractionStatus
-from app.modules.equipments.models import Equipment, SafetySystem
-from app.modules.equipments.schemas import EquipmentCreate
+from app.modules.equipments.models import Equipment, EquipmentStatus, SafetySystem
+from app.modules.equipments.schemas import EquipmentCreate, EquipmentUpdate
 from app.modules.maintenance.models import EquipmentMaintenancePlan, MaintenanceOperation
 from app.modules.organizations.models import Building, ExternalCompany, Floor, Zone
 from app.modules.safety_records.models import (
@@ -31,19 +31,64 @@ class EquipmentRepository:
         self.db = db
 
     def list_all(
-        self, building_id: uuid.UUID | None = None, skip: int = 0, limit: int = 20
-    ) -> tuple[list[Equipment], int]:
-        base_stmt = select(Equipment)
-        count_stmt = select(func.count()).select_from(Equipment)
+        self,
+        *,
+        building_id: uuid.UUID | None = None,
+        floor_id: uuid.UUID | None = None,
+        zone_id: uuid.UUID | None = None,
+        status: EquipmentStatus | None = None,
+        search: str | None = None,
+        skip: int = 0,
+        limit: int = 50,
+    ) -> tuple[list[tuple[Equipment, Building | None, SafetySystem | None, Floor | None, Zone | None]], int]:
+        filters = []
         if building_id:
-            base_stmt = base_stmt.where(Equipment.building_id == building_id)
-            count_stmt = count_stmt.where(Equipment.building_id == building_id)
+            filters.append(Equipment.building_id == building_id)
+        if floor_id:
+            filters.append(Equipment.floor_id == floor_id)
+        if zone_id:
+            filters.append(Equipment.zone_id == zone_id)
+        if status:
+            filters.append(Equipment.status == status)
+        if search and search.strip():
+            term = f"%{search.strip()}%"
+            filters.append(
+                or_(
+                    Equipment.asset_code.ilike(term),
+                    Equipment.equipment_type.ilike(term),
+                    Equipment.serial_number.ilike(term),
+                    Equipment.location_description.ilike(term),
+                )
+            )
 
+        count_stmt = select(func.count()).select_from(Equipment).where(*filters)
         total = self.db.scalar(count_stmt) or 0
-        items = list(
-            self.db.scalars(base_stmt.order_by(Equipment.asset_code.asc()).offset(skip).limit(limit)).all()
+
+        stmt = (
+            select(Equipment, Building, SafetySystem, Floor, Zone)
+            .outerjoin(Building, Equipment.building_id == Building.id)
+            .outerjoin(SafetySystem, Equipment.system_id == SafetySystem.id)
+            .outerjoin(Floor, Equipment.floor_id == Floor.id)
+            .outerjoin(Zone, Equipment.zone_id == Zone.id)
+            .where(*filters)
+            .order_by(Equipment.asset_code.asc())
+            .offset(skip)
+            .limit(limit)
         )
-        return items, total
+        rows = list(self.db.execute(stmt).all())
+        return rows, total
+
+    def get_by_id(self, equipment_id: uuid.UUID) -> Equipment | None:
+        return self.db.get(Equipment, equipment_id)
+
+    def get_by_building_and_asset_code(
+        self, building_id: uuid.UUID, asset_code: str
+    ) -> Equipment | None:
+        stmt = select(Equipment).where(
+            Equipment.building_id == building_id,
+            func.lower(Equipment.asset_code) == asset_code.strip().lower(),
+        )
+        return self.db.scalar(stmt)
 
     def create(self, data: EquipmentCreate) -> Equipment:
         equipment = Equipment(**data.model_dump())
@@ -51,6 +96,28 @@ class EquipmentRepository:
         self.db.commit()
         self.db.refresh(equipment)
         return equipment
+
+    def update(self, equipment: Equipment, data: EquipmentUpdate) -> Equipment:
+        updates = data.model_dump(exclude_unset=True)
+        for field, value in updates.items():
+            setattr(equipment, field, value)
+        self.db.commit()
+        self.db.refresh(equipment)
+        return equipment
+
+    def get_form_options(
+        self,
+    ) -> tuple[list[Building], list[SafetySystem], list[Floor], list[Zone], list[Equipment]]:
+        buildings = list(self.db.scalars(select(Building).order_by(Building.name.asc())).all())
+        systems = list(self.db.scalars(select(SafetySystem).order_by(SafetySystem.name.asc())).all())
+        floors = list(self.db.scalars(select(Floor).order_by(Floor.level_number.asc())).all())
+        zones = list(self.db.scalars(select(Zone).order_by(Zone.name.asc())).all())
+        parent_equipments = list(
+            self.db.scalars(
+                select(Equipment).order_by(Equipment.asset_code.asc())
+            ).all()
+        )
+        return buildings, systems, floors, zones, parent_equipments
 
     def get_by_public_token(self, public_token: uuid.UUID) -> Equipment | None:
         stmt = select(Equipment).where(Equipment.public_token == public_token)
