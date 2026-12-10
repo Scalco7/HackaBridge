@@ -1,9 +1,16 @@
-"""Rotas da demonstração do dashboard."""
+"""Rotas da demonstração do dashboard e exportação oficial de Registos de Segurança (RS 1–10)."""
 
+from datetime import datetime
 from pathlib import Path
 
-from fastapi import APIRouter
+from fastapi import APIRouter, Depends
 from fastapi.responses import FileResponse
+from sqlalchemy import select
+from sqlalchemy.orm import Session
+
+from app.core.database import get_db
+from app.modules.organizations.models import Building, ExternalCompany, Floor, Zone
+from app.modules.safety_records.models import RSGroup, SafetyRecord
 
 router = APIRouter(prefix="/dashboard", tags=["Dashboard"])
 STATIC = Path(__file__).resolve().parents[2] / "static"
@@ -47,3 +54,61 @@ def dashboard_data() -> dict:
 @router.get("/logo", include_in_schema=False)
 def logo() -> FileResponse:
     return FileResponse(STATIC / "images/brand/logo-big.png")
+
+
+@router.get("/report-data", summary="Dados estruturados RS 1 a RS 10 para exportação oficial MAPS")
+def dashboard_report_data(db: Session = Depends(get_db)) -> dict:
+    """Retorna os Registos de Segurança (RS 1–RS 10) agrupados para o relatório oficial Capítulo VI."""
+    building = db.scalar(select(Building).order_by(Building.created_at.asc()))
+    rows = db.execute(
+        select(SafetyRecord, ExternalCompany, Floor, Zone)
+        .outerjoin(ExternalCompany, SafetyRecord.external_company_id == ExternalCompany.id)
+        .outerjoin(Floor, SafetyRecord.floor_id == Floor.id)
+        .outerjoin(Zone, SafetyRecord.zone_id == Zone.id)
+        .order_by(SafetyRecord.occurred_at.desc())
+    ).all()
+
+    grouped: dict[str, list[dict]] = {group.value: [] for group in RSGroup}
+    for record, company, floor, zone in rows:
+        location_parts = [
+            floor.name if floor else None,
+            zone.name if zone else None,
+            record.location_text,
+        ]
+        location = " · ".join(part for part in location_parts if part) or "—"
+        grouped[record.rs_group.value].append(
+            {
+                "id": str(record.id),
+                "record_number": record.record_number,
+                "installation": record.installation_name or "—",
+                "date": record.occurred_at.strftime("%d/%m/%Y") if record.occurred_at else "",
+                "start_date": record.started_at.strftime("%d/%m/%Y") if record.started_at else (record.occurred_at.strftime("%d/%m/%Y") if record.occurred_at else ""),
+                "start_time": record.started_at.strftime("%H:%M") if record.started_at else "",
+                "end_date": record.ended_at.strftime("%d/%m/%Y") if record.ended_at else "",
+                "end_time": record.ended_at.strftime("%H:%M") if record.ended_at else "",
+                "report_reference": record.report_reference or record.record_number,
+                "title": record.title,
+                "description": record.description or record.title,
+                "location": location,
+                "company": company.name if company else ("Interna" if not record.is_guest_report else "—"),
+                "intervener_name": record.intervener_name or record.reporter_name or "",
+                "intervener_role": record.intervener_role or ("Visitante" if record.is_guest_report else ""),
+                "cost": f"{record.cost:.2f} €" if record.cost is not None else "",
+                "observations": record.observations or "",
+                "rubric": record.signature_rubric or "",
+                "details": record.details or {},
+            }
+        )
+
+    now = datetime.now()
+    months_pt = [
+        "janeiro", "fevereiro", "março", "abril", "maio", "junho",
+        "julho", "agosto", "setembro", "outubro", "novembro", "dezembro",
+    ]
+    return {
+        "building": building.name if building else "CENTRO OFTALMOLÓGICO DE BRAGANÇA",
+        "elaborating_entity": "MODELLAME · ENGENHARIA",
+        "elaboration_date": f"{months_pt[now.month - 1]} {now.year}",
+        "edition": f"N.º 1 de {now.year}",
+        "records_by_group": grouped,
+    }
