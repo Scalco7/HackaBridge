@@ -350,72 +350,112 @@ async function openInterventionForm(ids, mode) {
     <div class="form-card">
       <p class="eyebrow">${eyebrowLabel}</p>
       <h1>${headingTitle}</h1>
-      <p class="form-intro">
-        Para conformidade de segurança, toda a manutenção periódica ou corretiva exige o <strong>Laudo Técnico / Relatório de Manutenção</strong> e a <strong>Declaração / Termo de Responsabilidade</strong> arquivados.
-      </p>
+
+      <div class="maint-stepper" aria-label="Etapas do registo">
+        <div class="maint-step-pill active" id="stepPill1">
+          <span class="maint-step-num" id="stepNum1">1</span>
+          <span>Equipamentos e documentos</span>
+        </div>
+        <span class="maint-step-divider" aria-hidden="true"></span>
+        <div class="maint-step-pill" id="stepPill2">
+          <span class="maint-step-num" id="stepNum2">2</span>
+          <span>Rever e confirmar</span>
+        </div>
+      </div>
+
       <div id="resolveError" class="form-error-inline" hidden role="alert"></div>
+
       <form id="resolveForm">
-        ${equipmentSelectionHtml}
+        <!-- PASSO 1: Equipamentos + Relatório de Manutenção + Termo de Responsabilidade -->
+        <div class="maint-wizard-step" id="maintStep1">
+          ${equipmentSelectionHtml}
 
-        <div class="mandatory-docs-block">
-          <div class="mandatory-docs-title">
-            <span>Documentos obrigatórios da intervenção</span>
-            <span class="mandatory-badge">Obrigatório p/ inspeção</span>
-          </div>
-
-          <div class="doc-requirement-card">
-            <strong>1. Laudo Técnico / Relatório de Manutenção *</strong>
-            <small>Ao anexar um PDF ou imagem, o sistema extrai automaticamente sugestões para os campos abaixo.</small>
-            <input type="file" name="technical_report_file" id="techReportFile" accept="application/pdf,image/jpeg,image/png,image/webp" />
-            <small id="techExtractStatus" role="status"></small>
+          <div class="upload-slot" id="techUploadSlot">
+            <div class="upload-slot-header">
+              <strong>Relatório de Manutenção *</strong>
+              <span class="upload-slot-badge" id="techSlotBadge">Obrigatório</span>
+            </div>
+            <input type="file" class="sr-only-file" name="technical_report_file" id="techReportFile" accept="application/pdf,image/jpeg,image/png,image/webp" />
+            <div class="file-dropzone" id="techDropzone" role="button" tabindex="0" aria-label="Selecionar Relatório de Manutenção">
+              <span class="file-dropzone-icon"><i data-lucide="upload-cloud" width="18" height="18"></i></span>
+              <span class="file-dropzone-copy">
+                <span class="file-dropzone-title" id="techDropTitle">Selecionar PDF ou imagem</span>
+                <span class="file-dropzone-sub" id="techDropSub">Arraste aqui ou clique · PDF preenche o passo seguinte</span>
+              </span>
+              <button type="button" class="file-dropzone-clear" id="techClearBtn" hidden>Remover</button>
+            </div>
             ${techReports.length ? `
-              <span class="doc-or-divider">ou selecionar laudo já arquivado</span>
-              <select name="existing_technical_report_id">
-                <option value="">— Selecionar laudo existente —</option>
+              <select name="existing_technical_report_id" id="existingTechSelect" aria-label="Ou escolher relatório já arquivado">
+                <option value="">Ou escolher relatório já arquivado…</option>
                 ${techReports.map((doc) => `<option value="${safe(doc.id)}">${safe(doc.title)} (${safe(doc.reference || doc.issued_at || doc.file_name)})</option>`).join('')}
               </select>
-            ` : '<input type="hidden" name="existing_technical_report_id" value="" />'}
+            ` : '<input type="hidden" name="existing_technical_report_id" id="existingTechSelect" value="" />'}
           </div>
 
-          <div class="doc-requirement-card">
-            <strong>2. Declaração / Termo de Responsabilidade *</strong>
-            <small>Declaração assinada pela empresa/técnico responsável pelos equipamentos intervencionados.</small>
-            <input type="file" name="responsibility_term_file" id="respTermFile" accept="application/pdf,image/jpeg,image/png,image/webp" />
+          <div class="upload-slot" id="termUploadSlot">
+            <div class="upload-slot-header">
+              <strong>Termo de Responsabilidade *</strong>
+              <span class="upload-slot-badge" id="termSlotBadge">Obrigatório</span>
+            </div>
+            <input type="file" class="sr-only-file" name="responsibility_term_file" id="respTermFile" accept="application/pdf,image/jpeg,image/png,image/webp" />
+            <div class="file-dropzone" id="termDropzone" role="button" tabindex="0" aria-label="Selecionar Termo de Responsabilidade">
+              <span class="file-dropzone-icon"><i data-lucide="file-check-2" width="18" height="18"></i></span>
+              <span class="file-dropzone-copy">
+                <span class="file-dropzone-title" id="termDropTitle">Selecionar PDF ou imagem</span>
+                <span class="file-dropzone-sub" id="termDropSub">Arraste aqui ou clique · até 15 MB</span>
+              </span>
+              <button type="button" class="file-dropzone-clear" id="termClearBtn" hidden>Remover</button>
+            </div>
             ${respTerms.length ? `
-              <span class="doc-or-divider">ou selecionar declaração já arquivada</span>
-              <select name="existing_responsibility_term_id">
-                <option value="">— Selecionar termo existente —</option>
+              <select name="existing_responsibility_term_id" id="existingTermSelect" aria-label="Ou escolher termo já arquivado">
+                <option value="">Ou escolher termo já arquivado…</option>
                 ${respTerms.map((doc) => `<option value="${safe(doc.id)}">${safe(doc.title)} (${safe(doc.reference || doc.issued_at || doc.file_name)})</option>`).join('')}
               </select>
-            ` : '<input type="hidden" name="existing_responsibility_term_id" value="" />'}
+            ` : '<input type="hidden" name="existing_responsibility_term_id" id="existingTermSelect" value="" />'}
+          </div>
+
+          <div class="maint-step-actions">
+            <button class="btn-secondary" type="button" id="cancelResolution">Cancelar</button>
+            <button class="btn-primary" type="button" id="maintNextStepBtn">Continuar →</button>
           </div>
         </div>
 
-        <label>Descrição do trabalho realizado *
-          <textarea name="work" rows="4" required placeholder="Descreva a verificação, reparação, recarga ou substituição realizada..."></textarea>
-        </label>
-        <div class="form-row">
-          <label>Data da intervenção *
-            <input name="date" type="date" value="${todayIso}" max="${todayIso}" required>
+        <!-- PASSO 2: Rever dados extraídos e guardar -->
+        <div class="maint-wizard-step" id="maintStep2" hidden>
+          <div class="extract-banner" id="extractBanner" role="status"></div>
+
+          <div class="attached-docs-strip">
+            <div class="attached-docs-pills" id="attachedDocsPills"></div>
+            <button type="button" class="text-button" id="editDocsBtn">Alterar</button>
+          </div>
+
+          <label>Descrição do trabalho realizado *
+            <textarea name="work" rows="4" required placeholder="Descreva a manutenção ou substituição realizada..."></textarea>
           </label>
-          <label>Responsável / empresa executora *
-            <input name="provider" required placeholder="Nome do técnico ou empresa certificada">
+          <div class="form-row">
+            <label>Data da intervenção *
+              <input name="date" type="date" value="${todayIso}" max="${todayIso}" required>
+            </label>
+            <label>Empresa executora *
+              <input name="provider" required placeholder="Nome da empresa ou técnico">
+            </label>
+          </div>
+          <div class="form-row">
+            <label>Ref. do relatório <span class="optional">(opcional)</span>
+              <input name="reference" placeholder="Ex.: 2026/0842">
+            </label>
+            <label>Materiais / peças substituídas <span class="optional">(opcional)</span>
+              <input name="materials" placeholder="Ex.: EXT-03 Kidde K6ABC">
+            </label>
+          </div>
+          <label>Observações <span class="optional">(opcional)</span>
+            <textarea name="notes" rows="2" placeholder="Notas complementares..."></textarea>
           </label>
-        </div>
-        <div class="form-row">
-          <label>Ref. do laudo / relatório <span class="optional">(opcional)</span>
-            <input name="reference" placeholder="Ex.: LAUDO-2026-102">
-          </label>
-          <label>Materiais ou peças substituídas <span class="optional">(opcional)</span>
-            <input name="materials" placeholder="Ex.: lacre, mola hidráulica, extintor substituído">
-          </label>
-        </div>
-        <label>Observações adicionais <span class="optional">(opcional)</span>
-          <textarea name="notes" rows="2" placeholder="Notas complementares sobre a manutenção..."></textarea>
-        </label>
-        <div class="form-actions">
-          <button class="btn-secondary" type="button" id="cancelResolution">Cancelar</button>
-          <button class="btn-primary" type="submit" id="saveResolutionBtn">Guardar manutenção</button>
+
+          <div class="maint-step-actions">
+            <button class="btn-secondary" type="button" id="maintPrevStepBtn">← Voltar</button>
+            <button class="btn-primary" type="submit" id="saveResolutionBtn">Guardar manutenção</button>
+          </div>
         </div>
       </form>
     </div>`;
@@ -424,40 +464,243 @@ async function openInterventionForm(ids, mode) {
   document.querySelector('#cancelResolution').onclick = closeResolution;
 
   const resolveForm = document.querySelector('#resolveForm');
+  const errorEl = document.querySelector('#resolveError');
+  const step1El = document.querySelector('#maintStep1');
+  const step2El = document.querySelector('#maintStep2');
+  const stepPill1 = document.querySelector('#stepPill1');
+  const stepPill2 = document.querySelector('#stepPill2');
+  const stepNum1 = document.querySelector('#stepNum1');
   const techReportFileInput = document.querySelector('#techReportFile');
-  const techExtractStatus = document.querySelector('#techExtractStatus');
-  if (techReportFileInput) {
-    techReportFileInput.addEventListener('change', async () => {
-      const file = techReportFileInput.files && techReportFileInput.files[0];
-      if (!file) {
-        techExtractStatus.textContent = '';
-        return;
-      }
-      techExtractStatus.textContent = 'A ler o laudo para sugerir campos…';
-      try {
-        const fd = new FormData();
-        fd.append('file', file);
-        const res = await fetch('/api/v1/documents/extract', { method: 'POST', body: fd });
-        if (!res.ok) throw new Error('Preencha os campos manualmente.');
-        const suggested = await res.json();
-        if (suggested.summary && !resolveForm.elements.work.value.trim()) {
-          resolveForm.elements.work.value = suggested.summary;
-        }
-        if (suggested.issuer && !resolveForm.elements.provider.value.trim()) {
-          resolveForm.elements.provider.value = suggested.issuer;
-        }
-        if (suggested.issued_at) {
-          resolveForm.elements.date.value = suggested.issued_at;
-        }
-        if (suggested.reference && !resolveForm.elements.reference.value.trim()) {
-          resolveForm.elements.reference.value = suggested.reference;
-        }
-        techExtractStatus.textContent = 'Sugestões preenchidas a partir do laudo. Reveja antes de guardar.';
-      } catch {
-        techExtractStatus.textContent = 'Laudo anexado. Preencha ou reveja os campos abaixo.';
+  const respTermFileInput = document.querySelector('#respTermFile');
+  const existingTechSelect = document.querySelector('#existingTechSelect');
+  const existingTermSelect = document.querySelector('#existingTermSelect');
+  const techUploadSlot = document.querySelector('#techUploadSlot');
+  const termUploadSlot = document.querySelector('#termUploadSlot');
+  const techSlotBadge = document.querySelector('#techSlotBadge');
+  const termSlotBadge = document.querySelector('#termSlotBadge');
+  const nextStepBtn = document.querySelector('#maintNextStepBtn');
+  const prevStepBtn = document.querySelector('#maintPrevStepBtn');
+  const editDocsBtn = document.querySelector('#editDocsBtn');
+  const extractBanner = document.querySelector('#extractBanner');
+  const attachedDocsPills = document.querySelector('#attachedDocsPills');
+
+  let lastExtractedFileKey = null;
+  let lastExtractOutcome = { ok: false, message: '' };
+
+  function formatBytes(bytes) {
+    if (!bytes) return '';
+    if (bytes < 1024) return `${bytes} B`;
+    if (bytes < 1024 * 1024) return `${Math.round(bytes / 1024)} KB`;
+    return `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
+  }
+
+  function wireDropzone({ input, zone, titleEl, subEl, clearBtn, defaultSub, onChange }) {
+    if (!input || !zone) return;
+    const openPicker = () => input.click();
+    zone.addEventListener('click', (e) => {
+      if (e.target.closest('button')) return;
+      openPicker();
+    });
+    zone.addEventListener('keydown', (e) => {
+      if (e.key === 'Enter' || e.key === ' ') {
+        e.preventDefault();
+        openPicker();
       }
     });
+    zone.addEventListener('dragover', (e) => {
+      e.preventDefault();
+      zone.classList.add('is-dragover');
+    });
+    zone.addEventListener('dragleave', () => zone.classList.remove('is-dragover'));
+    zone.addEventListener('drop', (e) => {
+      e.preventDefault();
+      zone.classList.remove('is-dragover');
+      if (e.dataTransfer?.files?.length) {
+        input.files = e.dataTransfer.files;
+        onChange();
+      }
+    });
+    clearBtn?.addEventListener('click', (e) => {
+      e.stopPropagation();
+      input.value = '';
+      onChange();
+    });
+    input.addEventListener('change', onChange);
+
+    return () => {
+      const file = input.files?.[0];
+      if (file) {
+        titleEl.textContent = file.name;
+        subEl.textContent = `${formatBytes(file.size)} · Clique para trocar`;
+        if (clearBtn) clearBtn.hidden = false;
+      } else {
+        titleEl.textContent = 'Selecionar PDF ou imagem';
+        subEl.textContent = defaultSub;
+        if (clearBtn) clearBtn.hidden = true;
+      }
+    };
   }
+
+  let syncTechDrop = () => {};
+  let syncTermDrop = () => {};
+
+  function updateUploadSlotStates() {
+    syncTechDrop();
+    syncTermDrop();
+
+    const techFile = techReportFileInput?.files?.[0];
+    const hasTech = Boolean((techFile && techFile.size > 0) || existingTechSelect?.value);
+    if (techUploadSlot) techUploadSlot.classList.toggle('has-file', hasTech);
+    if (techSlotBadge) {
+      techSlotBadge.textContent = techFile ? '✓ Pronto' : existingTechSelect?.value ? '✓ Arquivado' : 'Obrigatório';
+    }
+
+    const termFile = respTermFileInput?.files?.[0];
+    const hasTerm = Boolean((termFile && termFile.size > 0) || existingTermSelect?.value);
+    if (termUploadSlot) termUploadSlot.classList.toggle('has-file', hasTerm);
+    if (termSlotBadge) {
+      termSlotBadge.textContent = termFile ? '✓ Pronto' : existingTermSelect?.value ? '✓ Arquivado' : 'Obrigatório';
+    }
+  }
+
+  syncTechDrop = wireDropzone({
+    input: techReportFileInput,
+    zone: document.querySelector('#techDropzone'),
+    titleEl: document.querySelector('#techDropTitle'),
+    subEl: document.querySelector('#techDropSub'),
+    clearBtn: document.querySelector('#techClearBtn'),
+    defaultSub: 'Arraste aqui ou clique · PDF preenche o passo seguinte',
+    onChange: () => {
+      lastExtractedFileKey = null;
+      updateUploadSlotStates();
+    },
+  }) || (() => {});
+
+  syncTermDrop = wireDropzone({
+    input: respTermFileInput,
+    zone: document.querySelector('#termDropzone'),
+    titleEl: document.querySelector('#termDropTitle'),
+    subEl: document.querySelector('#termDropSub'),
+    clearBtn: document.querySelector('#termClearBtn'),
+    defaultSub: 'Arraste aqui ou clique · até 15 MB',
+    onChange: updateUploadSlotStates,
+  }) || (() => {});
+
+  existingTechSelect?.addEventListener('change', updateUploadSlotStates);
+  existingTermSelect?.addEventListener('change', updateUploadSlotStates);
+  refreshIcons();
+
+  function goToStep(stepNumber) {
+    errorEl.hidden = true;
+    const isStep2 = stepNumber === 2;
+    step1El.hidden = isStep2;
+    step2El.hidden = !isStep2;
+
+    stepPill1.classList.toggle('active', !isStep2);
+    stepPill1.classList.toggle('done', isStep2);
+    if (stepNum1) stepNum1.textContent = isStep2 ? '✓' : '1';
+    stepPill2.classList.toggle('active', isStep2);
+
+    if (isStep2) {
+      const techFile = techReportFileInput?.files?.[0];
+      const termFile = respTermFileInput?.files?.[0];
+      const techDoc = techReports.find((d) => d.id === existingTechSelect?.value);
+      const termDoc = respTerms.find((d) => d.id === existingTermSelect?.value);
+      const techLabel = techFile ? techFile.name : (techDoc?.title || 'Relatório selecionado');
+      const termLabel = termFile ? termFile.name : (termDoc?.title || 'Termo selecionado');
+      attachedDocsPills.innerHTML = `
+        <span class="attached-doc-pill">✓ Relatório: ${safe(techLabel)}</span>
+        <span class="attached-doc-pill">✓ Termo: ${safe(termLabel)}</span>
+      `;
+      if (extractBanner) {
+        extractBanner.classList.toggle('is-ok', lastExtractOutcome.ok);
+        extractBanner.textContent = lastExtractOutcome.message
+          || 'Documentos prontos. Complete ou reveja os dados abaixo para finalizar.';
+      }
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    }
+  }
+
+  prevStepBtn?.addEventListener('click', () => goToStep(1));
+  editDocsBtn?.addEventListener('click', () => goToStep(1));
+
+  nextStepBtn?.addEventListener('click', async () => {
+    errorEl.hidden = true;
+    const techFile = techReportFileInput?.files?.[0];
+    const existingTechId = String(existingTechSelect?.value || '').trim();
+    const termFile = respTermFileInput?.files?.[0];
+    const existingTermId = String(existingTermSelect?.value || '').trim();
+
+    const hasTechReport = Boolean((techFile && techFile.size > 0) || existingTechId);
+    const hasRespTerm = Boolean((termFile && termFile.size > 0) || existingTermId);
+
+    if (!hasTechReport || !hasRespTerm) {
+      const missing = [];
+      if (!hasTechReport) missing.push('Relatório de Manutenção');
+      if (!hasRespTerm) missing.push('Termo de Responsabilidade');
+      errorEl.textContent = `Para avançar, anexe ou selecione: ${missing.join(' e ')}.`;
+      errorEl.hidden = false;
+      errorEl.scrollIntoView({ behavior: 'smooth', block: 'center' });
+      return;
+    }
+
+    const fileKey = techFile ? `${techFile.name}:${techFile.size}:${techFile.lastModified}` : null;
+    if (techFile && techFile.size > 0 && fileKey !== lastExtractedFileKey) {
+      nextStepBtn.disabled = true;
+      nextStepBtn.textContent = 'A ler dados do PDF…';
+      try {
+        const fd = new FormData();
+        fd.append('file', techFile);
+        const res = await fetch('/api/v1/documents/extract', { method: 'POST', body: fd });
+        const suggested = await res.json().catch(() => ({}));
+        if (!res.ok) {
+          throw new Error(suggested.error?.message || 'Não foi possível extrair os dados automaticamente.');
+        }
+
+        if (suggested.summary) resolveForm.elements.work.value = suggested.summary;
+        if (suggested.issuer) resolveForm.elements.provider.value = suggested.issuer;
+        if (suggested.issued_at) resolveForm.elements.date.value = suggested.issued_at;
+        if (suggested.reference) resolveForm.elements.reference.value = suggested.reference;
+        if (suggested.materials && resolveForm.elements.materials) {
+          resolveForm.elements.materials.value = suggested.materials;
+        }
+        if (suggested.notes && resolveForm.elements.notes) {
+          resolveForm.elements.notes.value = suggested.notes;
+        }
+        if (suggested.equipment_codes) {
+          const norm = (v) => String(v || '').replace(/[^a-z0-9]/gi, '').toUpperCase();
+          const extractedCodes = new Set(
+            String(suggested.equipment_codes).split(',').map(norm).filter(Boolean)
+          );
+          resolveForm.querySelectorAll('input[name="periodic_equipment_id"], input[name="periodic_equipment_code"]').forEach((cb) => {
+            if (extractedCodes.has(norm(cb.dataset.code || cb.value))) {
+              cb.checked = true;
+            }
+          });
+        }
+        lastExtractedFileKey = fileKey;
+        lastExtractOutcome = {
+          ok: true,
+          message: '✓ Dados extraídos automaticamente do relatório PDF. Reveja e confirme antes de guardar.',
+        };
+      } catch (err) {
+        lastExtractOutcome = {
+          ok: false,
+          message: `${err?.message || 'Não foi possível ler este ficheiro automaticamente.'} Preencha os campos abaixo manualmente.`,
+        };
+      } finally {
+        nextStepBtn.disabled = false;
+        nextStepBtn.textContent = 'Continuar →';
+      }
+    } else if (!techFile) {
+      lastExtractOutcome = {
+        ok: false,
+        message: 'Documentos arquivados selecionados. Reveja ou preencha os dados da intervenção abaixo.',
+      };
+    }
+
+    goToStep(2);
+  });
 
   resolveForm.onsubmit = async (event) => {
     event.preventDefault();

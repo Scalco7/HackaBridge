@@ -4,7 +4,7 @@ from functools import lru_cache
 import os
 from pathlib import Path
 
-from pydantic import SecretStr, field_validator
+from pydantic import field_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 _PROJECT_ROOT = Path(__file__).resolve().parents[2]
@@ -59,18 +59,11 @@ class Settings(BaseSettings):
         if path.is_absolute():
             return path.resolve()
         return (_PROJECT_ROOT / path).resolve()
-    GEMINI_API_KEY: SecretStr | None = None
-    GEMINI_MODEL: str = "gemini-3.5-flash-lite"
-
     SECRET_KEY: str = "troque-esta-chave-por-uma-string-secreta-segura"
     ACCESS_TOKEN_EXPIRE_MINUTES: int = 60
 
     model_config = SettingsConfigDict(
-        # Compatibilidade com o .env do extrator original; o .env principal tem prioridade.
-        env_file=(
-            Path(__file__).resolve().parents[2] / "pdf_extractor/.env",
-            Path(__file__).resolve().parents[2] / ".env",
-        ),
+        env_file=Path(__file__).resolve().parents[2] / ".env",
         env_file_encoding="utf-8",
         case_sensitive=True,
         extra="ignore",

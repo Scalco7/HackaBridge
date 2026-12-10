@@ -247,3 +247,18 @@
   color: #525252;
   font-size: 13px;
 }
+
+@media (max-width: 560px) {
+  .alerts-dropdown {
+    position: fixed;
+    top: 66px;
+    left: 12px;
+    right: 12px;
+    width: auto;
+    max-width: none;
+  }
+
+  .alerts-list {
+    max-height: calc(100vh - 140px);
+  }
+}
