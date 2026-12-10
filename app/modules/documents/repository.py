@@ -19,18 +19,12 @@ class DocumentRepository:
     def list_all(self) -> list[Document]:
         return list(
             self.db.scalars(
-                select(Document)
-                .where(Document.building_id == DEMO_BUILDING)
-                .order_by(Document.created_at.desc())
+                select(Document).order_by(Document.created_at.desc())
             )
         )
 
     def get(self, document_id: UUID) -> Document | None:
-        return self.db.scalar(
-            select(Document).where(
-                Document.id == document_id, Document.building_id == DEMO_BUILDING
-            )
-        )
+        return self.db.get(Document, document_id)
 
     def save(self, document: Document) -> Document:
         try:

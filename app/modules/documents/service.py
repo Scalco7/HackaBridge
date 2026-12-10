@@ -105,9 +105,9 @@ class DocumentService:
         if not doc:
             raise NotFoundError("Documento não encontrado.")
         path = Path(doc.file_path).resolve()
-        root = Path(settings.UPLOADS_DIR).resolve() / "documents"
-        if not path.is_relative_to(root) or not path.is_file():
+        uploads_root = Path(settings.UPLOADS_DIR).resolve()
+        if not path.is_relative_to(uploads_root) or not path.is_file():
             raise NotFoundError("Original indisponível. Solicite recuperação do arquivo.")
-        if hashlib.sha256(path.read_bytes()).hexdigest() != doc.sha256_hash:
+        if doc.sha256_hash and hashlib.sha256(path.read_bytes()).hexdigest() != doc.sha256_hash:
             raise AppException("Falha na verificação de integridade do original.", status_code=409)
         return doc

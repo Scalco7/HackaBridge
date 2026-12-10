@@ -103,3 +103,37 @@ def test_service_rejects_invalid_files(db_session, tmp_path, monkeypatch):
             service.create(DocumentCreate(**METADATA), "report.pdf", content)
     assert not list(tmp_path.iterdir())
     assert service.list_all() == []
+
+
+def test_download_supports_anomaly_photos_subfolder(client, db_session, tmp_path, monkeypatch):
+    monkeypatch.setattr(settings, "UPLOADS_DIR", str(tmp_path))
+    anomalies_dir = tmp_path / "anomalies"
+    anomalies_dir.mkdir(parents=True, exist_ok=True)
+    img_bytes = b"\x89PNG\r\n\x1a\nfake-anomaly-photo"
+    photo_path = anomalies_dir / "foto_teste.png"
+    photo_path.write_bytes(img_bytes)
+
+    from app.modules.documents.models import Document, DocumentType, ExtractionStatus
+    from app.modules.organizations.models import Entity
+
+    entity = Entity(name="Entidade Download", tax_id="509111222")
+    db_session.add(entity)
+    db_session.flush()
+
+    doc = Document(
+        entity_id=entity.id,
+        document_type=DocumentType.PHOTO_EVIDENCE,
+        title="Foto de anomalia RS3",
+        file_name="foto_teste.png",
+        file_path=str(photo_path),
+        mime_type="image/png",
+        file_size_bytes=len(img_bytes),
+        sha256_hash=hashlib.sha256(img_bytes).hexdigest(),
+        extraction_status=ExtractionStatus.NOT_APPLICABLE,
+    )
+    db_session.add(doc)
+    db_session.commit()
+
+    resp = client.get(f"/api/v1/documents/{doc.id}/download")
+    assert resp.status_code == 200
+    assert resp.content == img_bytes

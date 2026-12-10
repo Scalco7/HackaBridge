@@ -6,13 +6,20 @@ function mergeSafetyReportData(dashboardData, persisted, documents) {
     groups[key] = [...(persisted.records_by_group?.[key] || [])];
   }
   const add = (key, item, resolution = false) => {
+    const docRefs = [];
+    if (item.technicalReportDoc) {
+      docRefs.push('Laudo: ' + (item.technicalReportDoc.reference || item.technicalReportDoc.file_name));
+    }
+    if (item.responsibilityTermDoc) {
+      docRefs.push('Termo Resp.: ' + (item.responsibilityTermDoc.reference || item.responsibilityTermDoc.file_name));
+    }
     const record = {
       id: item.record_id, installation: item.id || item.equipment,
       date: resolution ? item.resolvedAt : item.reportedAt,
-      report_reference: item.reference || item.id || '',
+      report_reference: item.reference || item.technicalReportDoc?.reference || item.id || '',
       title: resolution ? item.work : item.description,
       location: item.location, company: resolution ? item.provider : '',
-      observations: [item.materials, item.notes].filter(Boolean).join(' · '),
+      observations: [item.materials, item.notes, ...docRefs].filter(Boolean).join(' · '),
     };
     // Só uma identidade de registo estável permite deduplicar; equipamento pode ter vários eventos.
     if (!record.id || !groups[key].some(row => row.id === record.id)) groups[key].push(record);
@@ -391,34 +398,133 @@ function buildSafetyReportHtml(reportPayload) {
       <p>Documentos associados: ${esc(references.join(', ') || 'Nenhum')}</p>`});
   }
 
-  const types = {TECHNICAL_REPORT:'Laudo técnico', RESPONSIBILITY_TERM:'Termo de responsabilidade',
-    INSPECTION_REPORT:'Relatório de inspeção', PHOTO_EVIDENCE:'Fotografia', CERTIFICATE:'Certificado'};
-  documents.forEach((doc, index) => sheets.push({key:'DOCUMENTS', hasData:true, html:`
-    <section class="report-documents"><h2>Arquivo documental · D${String(index + 1).padStart(3, '0')}</h2>
-    <h3>${esc(doc.title)}</h3><p><b>Tipo:</b> ${esc(types[doc.document_type] || doc.document_type)}<br>
-    <b>Referência:</b> ${esc(doc.reference || 'Não informada')}<br>
-    <b>Emissor:</b> ${esc(doc.issuer)}<br><b>Emissão:</b> ${esc(doc.issued_at)}<br>
-    <b>Equipamentos:</b> ${esc((doc.equipment_codes || []).join(', ') || 'Geral do edifício')}</p>
-    <p class="preserve-lines"><b>Informações registadas:</b><br>${esc(doc.summary)}</p>
-    <p>Recebido: ${esc(doc.created_at?.slice(0,10))} · Conservar pelo menos até: ${esc(doc.retain_until)}</p>
-    <p><a href="${location.origin}/api/v1/documents/${encodeURIComponent(doc.id)}/download">Original: ${esc(doc.file_name)}</a></p>
-    <p class="document-checksum">ID: ${esc(doc.id)}<br>SHA-256: ${esc(doc.sha256_hash)}</p></section>`}));
-  if (!documents.length) sheets.push({key:'DOCUMENTS', hasData:false, html:'<h2>Arquivo documental</h2><p>Sem documentos arquivados.</p>'});
+  const types = {
+    TECHNICAL_REPORT: 'Laudo técnico / Relatório de manutenção',
+    RESPONSIBILITY_TERM: 'Declaração / Termo de responsabilidade',
+    INSPECTION_REPORT: 'Relatório de inspeção',
+    PHOTO_EVIDENCE: 'Fotografia de evidência',
+    CERTIFICATE: 'Certificado',
+    OTHER: 'Outro documento',
+  };
+  const isImageFile = (fileName) => /\.(jpe?g|png|webp)$/i.test(String(fileName || ''));
+  const techReportDocs = documents.filter(d => d.document_type === 'TECHNICAL_REPORT');
+  const respTermDocs = documents.filter(d => d.document_type === 'RESPONSIBILITY_TERM');
+  const orderedDocs = [
+    ...techReportDocs,
+    ...respTermDocs,
+    ...documents.filter(d => d.document_type !== 'TECHNICAL_REPORT' && d.document_type !== 'RESPONSIBILITY_TERM'),
+  ];
+
+  // Quadro índice obrigatório de Laudos Técnicos e Declarações de Responsabilidade para inspeção
+  if (orderedDocs.length) {
+    sheets.push({
+      key: 'DOCUMENTS',
+      hasData: true,
+      useMasthead: true,
+      html: `
+        <section class="report-documents">
+          <h2>Anexo Documental para Inspeção — Laudos Técnicos e Declarações de Responsabilidade</h2>
+          <p class="doc-summary-strip">
+            <strong>Laudos técnicos arquivados:</strong> ${techReportDocs.length} &nbsp;·&nbsp;
+            <strong>Declarações / Termos de responsabilidade:</strong> ${respTermDocs.length} &nbsp;·&nbsp;
+            <strong>Total de documentos:</strong> ${orderedDocs.length} (retenção legal mínima: 10 anos)
+          </p>
+          <table class="rs-table" style="margin-top: 8px;">
+            <thead>
+              <tr class="col-head">
+                <th style="width:7%">Cód.</th>
+                <th style="width:20%">Tipo de Documento</th>
+                <th style="width:22%">Título / Referência</th>
+                <th style="width:16%">Emissor</th>
+                <th style="width:9%">Emissão</th>
+                <th style="width:14%">Equipamentos</th>
+                <th style="width:12%">Ficheiro Original</th>
+              </tr>
+            </thead>
+            <tbody>
+              ${orderedDocs.map((doc, idx) => `<tr>
+                <td class="center"><strong>D${String(idx + 1).padStart(3, '0')}</strong></td>
+                <td>${esc(types[doc.document_type] || doc.document_type)}</td>
+                <td><strong>${esc(doc.title)}</strong>${doc.reference ? `<br />Ref.: ${esc(doc.reference)}` : ''}</td>
+                <td>${esc(doc.issuer || '—')}</td>
+                <td class="center">${esc(doc.issued_at || '—')}</td>
+                <td>${esc((doc.equipment_codes || []).join(', ') || 'Geral do edifício')}</td>
+                <td>${esc(doc.file_name)}</td>
+              </tr>`).join('')}
+            </tbody>
+          </table>
+        </section>`,
+    });
+  }
+
+  orderedDocs.forEach((doc, index) => {
+    const annexTag = doc.document_type === 'TECHNICAL_REPORT'
+      ? 'Anexo A · Laudo Técnico'
+      : doc.document_type === 'RESPONSIBILITY_TERM'
+        ? 'Anexo B · Declaração de Responsabilidade'
+        : 'Anexo Documental';
+    const downloadUrl = `${location.origin}/api/v1/documents/${encodeURIComponent(doc.id)}/download`;
+    const mediaHtml = isImageFile(doc.file_name)
+      ? `<div class="doc-media-preview"><img src="${downloadUrl}" alt="${esc(doc.title)}" /></div>`
+      : `<p class="doc-pdf-link"><a href="${downloadUrl}" target="_blank" rel="noopener">Abrir / Descarregar documento original (PDF): ${esc(doc.file_name)}</a></p>`;
+
+    sheets.push({
+      key: 'DOCUMENTS',
+      hasData: true,
+      useMasthead: true,
+      html: `
+        <section class="report-documents">
+          <h2>${annexTag} · D${String(index + 1).padStart(3, '0')}</h2>
+          <h3>${esc(doc.title)}</h3>
+          <table class="doc-meta-table">
+            <tr>
+              <td><b>Tipo:</b> ${esc(types[doc.document_type] || doc.document_type)}</td>
+              <td><b>Referência:</b> ${esc(doc.reference || 'Não informada')}</td>
+              <td><b>Data de emissão:</b> ${esc(doc.issued_at || 'Não informada')}</td>
+            </tr>
+            <tr>
+              <td><b>Empresa / Técnico emissor:</b> ${esc(doc.issuer || 'Não informado')}</td>
+              <td colspan="2"><b>Equipamentos abrangidos:</b> ${esc((doc.equipment_codes || []).join(', ') || 'Geral do edifício')}</td>
+            </tr>
+          </table>
+          <div class="doc-summary-box">
+            <strong>Conteúdo / Informações registadas para inspeção:</strong>
+            <p class="preserve-lines">${esc(doc.summary || 'Sem resumo adicional.')}</p>
+          </div>
+          ${mediaHtml}
+          <p class="document-checksum">
+            Recebido em: ${esc(doc.created_at?.slice(0, 10))} · Conservar obrigatoriamente até: ${esc(doc.retain_until)}<br />
+            ID: ${esc(doc.id)} · Integridade SHA-256: ${esc(doc.sha256_hash)}
+          </p>
+        </section>`,
+    });
+  });
+
+  if (!orderedDocs.length) {
+    sheets.push({
+      key: 'DOCUMENTS',
+      hasData: false,
+      useMasthead: true,
+      html: '<h2>Anexo Documental — Laudos Técnicos e Declarações de Responsabilidade</h2><p>Sem documentos arquivados até ao momento.</p>',
+    });
+  }
 
   const masthead = `<header class="report-masthead"><img src="${location.origin}/static/images/brand/logo-big.png" alt="modellame"><div><strong>MODELLAME</strong><small>ENGENHARIA · SEGURANÇA CONTRA INCÊNDIOS</small></div></header>`;
   return `<!doctype html><html lang="pt-PT"><head><meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
-    <title>Registos de Segurança — ${esc(building)}</title>
+    <title>VI – Registos de Segurança — ${esc(building)}</title>
     <link rel="stylesheet" href="${location.origin}/static/dashboard/letterhead.css">
-    </head><body><div class="toolbar"><div class="toolbar-left"><strong>Registos de Segurança</strong><span>${esc(building)}</span></div>
+    </head><body><div class="toolbar"><div class="toolbar-left"><strong>VI – Registos de Segurança</strong><span>${esc(building)}</span></div>
     <div class="toolbar-actions"><select id="rsFilter" aria-label="Filtrar folhas do relatório">
-    <option value="ALL">Relatório completo</option><option value="FILLED">Apenas folhas com registos</option>
+    <option value="ALL">Relatório completo para inspeção (RS 1–10 + Laudos e Termos)</option>
+    <option value="FILLED">Apenas folhas com registos e anexos</option>
     ${definitions.map(([key]) => `<option value="${key}">${key}</option>`).join('')}
-    <option value="EQUIPMENT">Histórico por equipamento</option><option value="DOCUMENTS">Arquivo documental</option>
+    <option value="EQUIPMENT">Histórico por equipamento</option>
+    <option value="DOCUMENTS">Anexos: Laudos Técnicos e Declarações</option>
     </select><button class="btn-print" onclick="window.print()">Imprimir / Guardar PDF</button></div></div>
     <p id="emptyFilter" hidden>Não existem registos para este filtro.</p>
     ${sheets.map((sheet, index) => `<section class="sheet" data-rs="${sheet.key}" data-has-data="${sheet.hasData ? '1' : '0'}">
-      ${masthead}<div class="sheet-body">${sheet.html}</div>${renderFooter(index + 1, sheets.length)}</section>`).join('')}
+      ${sheet.useMasthead || sheet.key === 'EQUIPMENT' ? masthead : ''}<div class="sheet-body">${sheet.html}</div>${renderFooter(index + 1, sheets.length)}</section>`).join('')}
     <script>
       const select = document.getElementById('rsFilter');
       const sheets = [...document.querySelectorAll('.sheet')];
