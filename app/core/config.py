@@ -1,7 +1,9 @@
 """Configurações centralizadas da aplicação via variáveis de ambiente (.env)."""
 
 from functools import lru_cache
+from pathlib import Path
 
+from pydantic import SecretStr
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
@@ -26,12 +28,18 @@ class Settings(BaseSettings):
 
     DATABASE_URL: str = "sqlite:///./hackabridge.db"
     UPLOADS_DIR: str = "uploads"
+    GEMINI_API_KEY: SecretStr | None = None
+    GEMINI_MODEL: str = "gemini-3.5-flash-lite"
 
     SECRET_KEY: str = "troque-esta-chave-por-uma-string-secreta-segura"
     ACCESS_TOKEN_EXPIRE_MINUTES: int = 60
 
     model_config = SettingsConfigDict(
-        env_file=".env",
+        # Compatibilidade com o .env do extrator original; o .env principal tem prioridade.
+        env_file=(
+            Path(__file__).resolve().parents[2] / "pdf_extractor/.env",
+            Path(__file__).resolve().parents[2] / ".env",
+        ),
         env_file_encoding="utf-8",
         case_sensitive=True,
         extra="ignore",
