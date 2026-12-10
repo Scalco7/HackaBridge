@@ -1,0 +1,424 @@
+<!DOCTYPE html>
+<html lang="pt">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Registar anomalia — {{ equipment.asset_code }} | modellame</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link
+    href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500&family=Libre+Franklin:wght@600;700;800&display=swap"
+    rel="stylesheet"
+  />
+  <link rel="stylesheet" href="/static/css/design-tokens.css" />
+  <style>
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: var(--font-sans);
+      font-size: 16px;
+      line-height: 1.5;
+      color: var(--text-primary);
+      background-color: var(--surface-subtle);
+      min-height: 100vh;
+    }
+    .topbar {
+      background-color: var(--brand-primary);
+      color: #ffffff;
+      padding: 14px 20px;
+    }
+    .topbar-inner {
+      max-width: 560px;
+      margin: 0 auto;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+    }
+    .brand {
+      display: inline-flex;
+      align-items: center;
+      gap: 10px;
+      color: #ffffff;
+      text-decoration: none;
+    }
+    .brand-wordmark {
+      font-family: var(--font-display);
+      font-weight: 800;
+      font-size: 16px;
+      letter-spacing: 0.14em;
+    }
+    .back-link {
+      color: #d4d4d4;
+      text-decoration: none;
+      font-size: 14px;
+    }
+    .container {
+      max-width: 560px;
+      margin: 24px auto;
+      padding: 0 16px 32px;
+    }
+    .card {
+      background: var(--surface-base);
+      border: 1px solid var(--border-light);
+      border-radius: var(--radius-card);
+      padding: 24px 20px;
+    }
+    .meta-row {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      margin-bottom: 14px;
+    }
+    .pill {
+      display: inline-block;
+      font-family: var(--font-mono);
+      font-size: 12px;
+      color: var(--text-secondary);
+      background: var(--surface-subtle);
+      border: 1px solid var(--border-technical);
+      padding: 4px 10px;
+      border-radius: var(--radius-control);
+    }
+    h1 {
+      margin: 0 0 8px;
+      font-family: var(--font-display);
+      font-size: 24px;
+      font-weight: 700;
+      line-height: 1.2;
+    }
+    .subtitle {
+      margin: 0 0 20px;
+      color: var(--text-secondary);
+      font-size: 15px;
+    }
+    .error-box {
+      background: var(--status-critical-bg);
+      border: 1px solid var(--status-critical);
+      color: var(--status-critical);
+      padding: 12px 14px;
+      border-radius: var(--radius-control);
+      font-size: 14px;
+      margin-bottom: 16px;
+    }
+    .success-box {
+      background: var(--status-ok-bg);
+      border: 1px solid var(--status-ok);
+      color: var(--status-ok);
+      padding: 16px;
+      border-radius: var(--radius-control);
+      margin-bottom: 20px;
+    }
+    .success-protocol {
+      font-family: var(--font-mono);
+      font-size: 15px;
+      font-weight: 600;
+      margin-top: 8px;
+    }
+    .field { margin-bottom: 18px; }
+    label {
+      display: block;
+      font-size: 14px;
+      font-weight: 600;
+      margin-bottom: 6px;
+    }
+    .hint {
+      font-size: 13px;
+      font-weight: 400;
+      color: var(--text-secondary);
+    }
+    .photo-actions {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 10px;
+    }
+    .photo-btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      min-height: 48px;
+      padding: 10px 14px;
+      border-radius: var(--radius-control);
+      border: 1px solid var(--border-technical);
+      background: var(--surface-base);
+      color: var(--text-primary);
+      font-family: var(--font-sans);
+      font-size: 15px;
+      font-weight: 600;
+      cursor: pointer;
+    }
+    .photo-btn:hover { background: var(--surface-subtle); }
+    .photo-btn-camera {
+      border-color: var(--brand-primary);
+      background: var(--surface-subtle);
+    }
+    .photo-btn-camera:hover { background: #e8eaee; }
+    .photo-helper {
+      font-size: 13px;
+      color: var(--text-secondary);
+      margin-top: 6px;
+    }
+    .photo-preview-card {
+      display: none;
+      margin-top: 12px;
+      border: 1px solid var(--border-light);
+      border-radius: var(--radius-control);
+      background: var(--surface-subtle);
+      padding: 10px;
+      gap: 12px;
+      align-items: center;
+    }
+    .photo-preview-card.visible { display: flex; }
+    .preview-thumb {
+      width: 56px;
+      height: 56px;
+      object-fit: cover;
+      border-radius: 4px;
+      border: 1px solid var(--border-technical);
+      flex-shrink: 0;
+    }
+    .preview-info {
+      flex: 1;
+      min-width: 0;
+    }
+    .preview-name {
+      font-family: var(--font-mono);
+      font-size: 13px;
+      font-weight: 500;
+      color: var(--text-primary);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+    .preview-size {
+      font-size: 12px;
+      color: var(--text-secondary);
+      margin-top: 2px;
+    }
+    .remove-photo-btn {
+      background: var(--surface-base);
+      border: 1px solid var(--border-technical);
+      border-radius: var(--radius-control);
+      color: var(--text-secondary);
+      font-family: var(--font-sans);
+      font-size: 13px;
+      font-weight: 500;
+      padding: 6px 10px;
+      cursor: pointer;
+      flex-shrink: 0;
+    }
+    .remove-photo-btn:hover { color: var(--text-primary); border-color: var(--brand-primary); }
+    .hidden-input { display: none; }
+    @media (max-width: 380px) {
+      .photo-actions { grid-template-columns: 1fr; }
+    }
+    textarea {
+      width: 100%;
+      font-family: var(--font-sans);
+      font-size: 16px;
+      padding: 12px;
+      border: 1px solid var(--border-technical);
+      border-radius: var(--radius-control);
+      resize: vertical;
+      min-height: 120px;
+    }
+    .btn-primary {
+      width: 100%;
+      min-height: 48px;
+      background: var(--brand-primary);
+      color: #ffffff;
+      border: none;
+      border-radius: var(--radius-control);
+      font-family: var(--font-sans);
+      font-size: 16px;
+      font-weight: 600;
+      cursor: pointer;
+      text-decoration: none;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+    }
+    .btn-primary:hover { background: var(--brand-primary-hover); }
+  </style>
+</head>
+<body>
+  <header class="topbar">
+    <div class="topbar-inner">
+      <a href="/p/equipment/{{ equipment.public_token }}" class="brand">
+        <svg width="24" height="22" viewBox="0 0 28 24" fill="none" aria-hidden="true">
+          <polygon points="6,2 22,2 26,22 2,22" stroke="#FFFFFF" stroke-width="2" />
+          <line x1="9" y1="22" x2="14" y2="2" stroke="#FFFFFF" stroke-width="1.5" />
+          <line x1="19" y1="22" x2="14" y2="2" stroke="#FFFFFF" stroke-width="1.5" />
+        </svg>
+        <span class="brand-wordmark">MODELLAME</span>
+      </a>
+      <a href="/p/equipment/{{ equipment.public_token }}" class="back-link">← Equipamento</a>
+    </div>
+  </header>
+
+  <main class="container">
+    <section class="card">
+      <div class="meta-row">
+        <span class="pill">{{ equipment.asset_code }}</span>
+        {% if reporter_type == "employee" and employee_email %}
+        <span class="pill">Funcionário: {{ employee_email }}</span>
+        {% else %}
+        <span class="pill">Visitante</span>
+        {% endif %}
+      </div>
+
+      {% if success %}
+        <h1>Registo enviado</h1>
+        <div class="success-box" role="status">
+          <div>{{ success.message }}</div>
+          <div class="success-protocol">Protocolo: {{ success.record_number }}</div>
+        </div>
+        <a href="/p/equipment/{{ equipment.public_token }}" class="btn-primary">
+          Voltar para a página do equipamento
+        </a>
+      {% else %}
+        <h1>Reportar problema</h1>
+        <p class="subtitle">
+          Tire uma foto (se puder) e descreva rapidamente o que encontrou no equipamento.
+        </p>
+
+        {% if error %}
+        <div class="error-box" role="alert">{{ error }}</div>
+        {% endif %}
+
+        <form
+          method="post"
+          action="/p/equipment/{{ equipment.public_token }}/report/form"
+          enctype="multipart/form-data"
+        >
+          <input type="hidden" name="reporter_type" value="{{ reporter_type }}" />
+          <input type="hidden" name="employee_email" value="{{ employee_email or '' }}" />
+
+          <div class="field">
+            <label for="photoInput">
+              Foto do equipamento <span class="hint">(recomendado, mas opcional)</span>
+            </label>
+            <input
+              id="photoInput"
+              class="hidden-input"
+              name="photo"
+              type="file"
+              accept="image/*"
+              capture="environment"
+            />
+            <div class="photo-actions">
+              <button type="button" class="photo-btn photo-btn-camera" id="cameraBtn" aria-label="Abrir câmera para tirar foto">
+                <svg width="20" height="20" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+                  <path
+                    d="M4 8.5C4 7.4 4.9 6.5 6 6.5H8.2L9.6 4.5H14.4L15.8 6.5H18C19.1 6.5 20 7.4 20 8.5V17.5C20 18.6 19.1 19.5 18 19.5H6C4.9 19.5 4 18.6 4 17.5V8.5Z"
+                    stroke="currentColor"
+                    stroke-width="1.8"
+                    stroke-linejoin="round"
+                  />
+                  <circle cx="12" cy="13" r="3.5" stroke="currentColor" stroke-width="1.8" />
+                </svg>
+                <span>Tirar foto</span>
+              </button>
+              <button type="button" class="photo-btn" id="galleryBtn" aria-label="Escolher foto da galeria">
+                <svg width="20" height="20" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+                  <rect x="3.5" y="5" width="17" height="14" rx="2" stroke="currentColor" stroke-width="1.8" />
+                  <circle cx="9" cy="10" r="1.5" fill="currentColor" />
+                  <path d="M5 17L10 12.5L13.5 15.5L16.5 13L19.5 16.5" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" />
+                </svg>
+                <span>Galeria</span>
+              </button>
+            </div>
+            <div class="photo-helper">JPG, PNG ou WebP até 10 MB</div>
+
+            <div class="photo-preview-card" id="photoPreviewCard">
+              <img id="photoPreview" class="preview-thumb" alt="Pré-visualização da foto" />
+              <div class="preview-info">
+                <div class="preview-name" id="previewName"></div>
+                <div class="preview-size" id="previewSize"></div>
+              </div>
+              <button type="button" class="remove-photo-btn" id="removePhotoBtn">Remover</button>
+            </div>
+          </div>
+
+          <div class="field">
+            <label for="descriptionInput">Descrição do problema</label>
+            <textarea
+              id="descriptionInput"
+              name="description"
+              required
+              minlength="3"
+              placeholder="Ex.: O lacre do extintor está rompido ou o acesso está obstruído."
+            >{{ description or '' }}</textarea>
+          </div>
+
+          <button type="submit" class="btn-primary">Enviar registo</button>
+        </form>
+      {% endif %}
+    </section>
+  </main>
+
+  <script>
+    const photoInput = document.getElementById("photoInput");
+    const photoPreviewCard = document.getElementById("photoPreviewCard");
+    const photoPreview = document.getElementById("photoPreview");
+    const previewName = document.getElementById("previewName");
+    const previewSize = document.getElementById("previewSize");
+    const cameraBtn = document.getElementById("cameraBtn");
+    const galleryBtn = document.getElementById("galleryBtn");
+    const removePhotoBtn = document.getElementById("removePhotoBtn");
+
+    function formatFileName(name, maxLength = 26) {
+      if (name.length <= maxLength) return name;
+      const dotIdx = name.lastIndexOf(".");
+      const ext = dotIdx > 0 ? name.slice(dotIdx) : "";
+      const base = dotIdx > 0 ? name.slice(0, dotIdx) : name;
+      const keep = Math.max(8, maxLength - ext.length - 3);
+      return base.slice(0, keep) + "..." + ext;
+    }
+
+    function formatFileSize(bytes) {
+      if (bytes < 1024) return bytes + " B";
+      if (bytes < 1024 * 1024) return (bytes / 1024).toFixed(0) + " KB";
+      return (bytes / (1024 * 1024)).toFixed(1) + " MB";
+    }
+
+    if (cameraBtn && photoInput) {
+      cameraBtn.addEventListener("click", () => {
+        photoInput.setAttribute("capture", "environment");
+        photoInput.click();
+      });
+    }
+
+    if (galleryBtn && photoInput) {
+      galleryBtn.addEventListener("click", () => {
+        photoInput.removeAttribute("capture");
+        photoInput.click();
+      });
+    }
+
+    if (removePhotoBtn && photoInput) {
+      removePhotoBtn.addEventListener("click", () => {
+        photoInput.value = "";
+        photoPreview.src = "";
+        photoPreviewCard.classList.remove("visible");
+      });
+    }
+
+    if (photoInput) {
+      photoInput.addEventListener("change", () => {
+        const file = photoInput.files && photoInput.files[0];
+        if (!file) return;
+        previewName.textContent = formatFileName(file.name);
+        previewName.title = file.name;
+        previewSize.textContent = formatFileSize(file.size);
+        const reader = new FileReader();
+        reader.onload = (e) => {
+          photoPreview.src = e.target.result;
+          photoPreviewCard.classList.add("visible");
+        };
+        reader.readAsDataURL(file);
+      });
+    }
+  </script>
+</body>
+</html>
