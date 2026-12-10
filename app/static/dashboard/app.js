@@ -812,6 +812,20 @@ async function openInterventionForm(ids, mode) {
         throw new Error(rs5Body.error?.message || 'Erro ao registar a manutenção.');
       }
 
+      // Recarrega os dados reais da API e da mini-planta 2D para mover o equipamento para "Em dia"
+      try {
+        const previousHistory = Array.isArray(data?.history) ? data.history : [];
+        data = await getDashboardData();
+        data.history = previousHistory;
+      } catch {
+        if (isIncident) {
+          data.incidents = data.incidents.filter((item) => !ids.includes(item.id));
+        } else if (mode === 'maintenance') {
+          data.maintenance = data.maintenance.filter((item) => !ids.includes(item.id));
+        } else if (isPeriodic && data?.maintenance) {
+          data.maintenance = data.maintenance.filter((item) => !equipmentCodes.includes(item.id));
+        }
+      }
       if (isIncident) {
         selected.forEach((item) => {
           data.history.unshift({
@@ -826,12 +840,9 @@ async function openInterventionForm(ids, mode) {
             responsibilityTermDoc: savedTerm,
           });
         });
-        data.incidents = data.incidents.filter((item) => !ids.includes(item.id));
-      } else if (mode === 'maintenance') {
-        data.maintenance = data.maintenance.filter((item) => !ids.includes(item.id));
-      } else if (isPeriodic && data?.maintenance) {
-        data.maintenance = data.maintenance.filter((item) => !equipmentCodes.includes(item.id));
       }
+      refreshMiniPlanData();
+      if (typeof window.soterRefreshAlerts === 'function') window.soterRefreshAlerts();
 
       closeResolution();
       notify(`${rs5Body.message} Documentos arquivados.`);

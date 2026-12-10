@@ -309,3 +309,96 @@ def test_guest_anomaly_report_appears_on_dashboard_and_closes_on_rs5_resolution(
     assert not any(item["id"] == eq1.asset_code for item in dash_after["incidents"])
     db_session.refresh(eq1)
     assert eq1.status.value == "OK"
+
+
+def test_rs5_maintenance_renews_due_date_and_moves_equipment_from_yellow_to_healthy(
+    client: TestClient,
+    db_session: Session,
+    tmp_path,
+    monkeypatch,
+) -> None:
+    """Equipamento em amarelo (manutenção próxima/vencida) deve ficar em dia (verde) após RS 5."""
+    from datetime import timedelta
+
+    from app.modules.alerts.models import Alert, AlertStatus, AlertType
+    from app.modules.equipments.models import EquipmentStatus
+    from app.modules.maintenance.models import (
+        EquipmentMaintenancePlan,
+        MaintenanceOperation,
+        PlanStatus,
+    )
+    from app.modules.organizations.models import Building
+
+    monkeypatch.setattr(settings, "UPLOADS_DIR", str(tmp_path))
+    eq1, _ = _seed_two_equipments(db_session)
+    building = db_session.get(Building, eq1.building_id)
+    assert building is not None
+
+    today = date.today()
+    soon_due = today + timedelta(days=20)
+    eq1.status = EquipmentStatus.WARNING
+    eq1.next_maintenance_date = soon_due
+
+    op = MaintenanceOperation(
+        system_type=SystemType.EXTINGUISHER,
+        name="Manutenção anual NP 4413",
+        default_periodicity_days=365,
+    )
+    db_session.add(op)
+    db_session.flush()
+
+    plan = EquipmentMaintenancePlan(
+        equipment_id=eq1.id,
+        operation_id=op.id,
+        next_due_date=soon_due,
+        status=PlanStatus.DUE_SOON,
+    )
+    alert = Alert(
+        entity_id=building.entity_id,
+        building_id=building.id,
+        equipment_id=eq1.id,
+        alert_type=AlertType.MAINTENANCE_DUE_30D,
+        status=AlertStatus.ACTIVE,
+        message=f"[{eq1.asset_code}] Manutenção a vencer em 20 dias",
+        triggered_at=datetime.now(timezone.utc),
+    )
+    db_session.add_all([plan, alert])
+    db_session.commit()
+
+    # Antes do RS 5: equipamento aparece em amarelo (maintenance)
+    dash_before = client.get("/api/v1/dashboard/data").json()
+    assert any(item["id"] == eq1.asset_code for item in dash_before["maintenance"])
+    assert not any(item["id"] == eq1.asset_code for item in dash_before["healthy"])
+
+    # Lança manutenção periódica (RS 5)
+    tech_doc_id = _upload_doc(client, "TECHNICAL_REPORT", "Laudo Periódico EXT-101")
+    term_doc_id = _upload_doc(client, "RESPONSIBILITY_TERM", "Termo Periódico EXT-101")
+    resp = client.post(
+        "/api/v1/safety-records/rs5",
+        json={
+            "equipment_ids": [str(eq1.id)],
+            "equipment_codes": [eq1.asset_code],
+            "maintenance_kind": "periodic",
+            "work_description": "Manutenção periódica anual concluída.",
+            "performed_at": today.isoformat(),
+            "provider_name": "SegurFogo Lda",
+            "technical_report_document_id": tech_doc_id,
+            "responsibility_term_document_id": term_doc_id,
+        },
+    )
+    assert resp.status_code == 201, resp.text
+
+    # Depois do RS 5: equipamento sai do amarelo e vai para verde (healthy) com nova data +365 dias
+    dash_after = client.get("/api/v1/dashboard/data").json()
+    assert not any(item["id"] == eq1.asset_code for item in dash_after["maintenance"])
+    assert any(item["id"] == eq1.asset_code for item in dash_after["healthy"])
+
+    db_session.refresh(eq1)
+    db_session.refresh(plan)
+    db_session.refresh(alert)
+    expected_next = today + timedelta(days=365)
+    assert eq1.status == EquipmentStatus.OK
+    assert eq1.next_maintenance_date == expected_next
+    assert plan.status == PlanStatus.UP_TO_DATE
+    assert plan.next_due_date == expected_next
+    assert alert.status == AlertStatus.RESOLVED

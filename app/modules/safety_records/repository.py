@@ -1,14 +1,15 @@
 """Camada de acesso a dados (Repository) do módulo `safety_records`."""
 
-from datetime import datetime, timezone
+from datetime import date, datetime, timedelta, timezone
 import uuid
 
 from sqlalchemy import func, select
-from sqlalchemy.orm import Session
+from sqlalchemy.orm import Session, selectinload
 
 from app.modules.alerts.models import Alert, AlertStatus, AlertType
 from app.modules.documents.models import Document
 from app.modules.equipments.models import Equipment, EquipmentStatus
+from app.modules.maintenance.models import EquipmentMaintenancePlan, PlanStatus
 from app.modules.organizations.models import Building
 from app.modules.safety_records.models import (
     Anomaly,
@@ -115,7 +116,49 @@ class SafetyRecordRepository:
         self.db.flush()
 
         now = datetime.now(timezone.utc)
+        performed_date = occurred_at.date()
+        due_window_cutoff = max(performed_date, date.today()) + timedelta(days=60)
+        resolved_alert_types = (
+            AlertType.CRITICAL_ANOMALY,
+            AlertType.MAINTENANCE_DUE_60D,
+            AlertType.MAINTENANCE_DUE_30D,
+            AlertType.MAINTENANCE_DUE_15D,
+            AlertType.MAINTENANCE_DUE_7D,
+            AlertType.MAINTENANCE_DUE_TODAY,
+            AlertType.MAINTENANCE_OVERDUE,
+            AlertType.MISSING_INFO,
+        )
+
         for eq in equipments:
+            # Renova os planos de manutenção vencidos, a vencer (<= 60 dias) ou sem data
+            plans = list(
+                self.db.scalars(
+                    select(EquipmentMaintenancePlan)
+                    .options(selectinload(EquipmentMaintenancePlan.operation))
+                    .where(EquipmentMaintenancePlan.equipment_id == eq.id)
+                ).all()
+            )
+            renewed_dates: list[date] = []
+            for plan in plans:
+                periodicity_days = (
+                    plan.custom_periodicity_days
+                    or (plan.operation.default_periodicity_days if plan.operation else None)
+                    or 365
+                )
+                if plan.next_due_date is None or plan.next_due_date <= due_window_cutoff:
+                    plan.next_due_date = performed_date + timedelta(days=periodicity_days)
+                plan.last_validated_at = occurred_at
+                plan.status = PlanStatus.UP_TO_DATE
+                if plan.next_due_date is not None:
+                    renewed_dates.append(plan.next_due_date)
+
+            next_due = min(renewed_dates) if renewed_dates else (performed_date + timedelta(days=365))
+            if eq.next_maintenance_date is None or eq.next_maintenance_date <= due_window_cutoff:
+                eq.next_maintenance_date = next_due
+
+            eq.last_maintenance_date = performed_date
+            eq.status = EquipmentStatus.OK
+
             self.db.add(
                 MaintenanceIntervention(
                     safety_record_id=record.id,
@@ -123,11 +166,10 @@ class SafetyRecordRepository:
                     result=InterventionResult.APPROVED,
                     is_validated=True,
                     validated_at=now,
+                    next_recommended_date=eq.next_maintenance_date,
                     notes=description,
                 )
             )
-            eq.last_maintenance_date = occurred_at.date()
-            eq.status = EquipmentStatus.OK
 
             # Fecha automaticamente anomalias (RS 3) abertas deste equipamento e encadeia RS 5 -> RS 3
             open_anomalies = self.db.execute(
@@ -159,13 +201,13 @@ class SafetyRecordRepository:
                         )
                     )
 
-            # Resolve alertas ativos de anomalia crítica associados a este equipamento
+            # Resolve alertas ativos de anomalia e de vencimento de manutenção deste equipamento
             active_alerts = list(
                 self.db.scalars(
                     select(Alert).where(
                         Alert.equipment_id == eq.id,
                         Alert.status == AlertStatus.ACTIVE,
-                        Alert.alert_type == AlertType.CRITICAL_ANOMALY,
+                        Alert.alert_type.in_(resolved_alert_types),
                     )
                 ).all()
             )
