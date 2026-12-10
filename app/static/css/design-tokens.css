@@ -1,0 +1,30 @@
+/* Tokens oficiais de identidade visual — Plataforma modellame (BRAND_IDENTITY.md) */
+
+:root {
+  /* Cores da marca e superfícies */
+  --brand-primary: #222222;
+  --brand-primary-hover: #333333;
+  --surface-base: #ffffff;
+  --surface-subtle: #f4f5f7;
+  --border-technical: #a8a8a8;
+  --border-light: #e2e4e8;
+  --text-primary: #222222;
+  --text-secondary: #525252;
+
+  /* Cores semânticas (estritas para conformidade SCIE) */
+  --status-critical: #c81e1e;
+  --status-critical-bg: #fef2f2;
+  --status-ok: #15803d;
+  --status-ok-bg: #f0fdf4;
+  --status-warning: #d97706;
+  --status-warning-bg: #fffbeb;
+
+  /* Tipografia */
+  --font-display: "Libre Franklin", system-ui, -apple-system, sans-serif;
+  --font-sans: "Inter", system-ui, -apple-system, sans-serif;
+  --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, monospace;
+
+  /* Geometria técnica */
+  --radius-control: 6px;
+  --radius-card: 8px;
+}

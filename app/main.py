@@ -3,15 +3,20 @@
 from collections.abc import AsyncGenerator
 from contextlib import asynccontextmanager
 import logging
+from pathlib import Path
 
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
+from fastapi.staticfiles import StaticFiles
 
 from app.api.router import api_router
 from app.core.config import settings
 from app.core.database import init_db
 from app.core.exceptions import register_exception_handlers
 from app.core.logging import setup_logging
+from app.modules.equipments.router import public_page_router
+
+STATIC_DIR = Path(__file__).resolve().parent / "static"
 
 setup_logging()
 logger = logging.getLogger(__name__)
@@ -46,7 +51,9 @@ def create_app() -> FastAPI:
     )
 
     register_exception_handlers(app)
+    app.mount("/static", StaticFiles(directory=str(STATIC_DIR)), name="static")
     app.include_router(api_router, prefix=settings.API_V1_PREFIX)
+    app.include_router(public_page_router)
 
     @app.get("/", tags=["Root"], summary="Informações básicas da plataforma")
     def root() -> dict[str, str]:

@@ -24,6 +24,7 @@ HackaBridge/
 ├── ARCHITECTURE.md           # Instruções de arquitetura e regras para futuras alterações
 ├── BRAND_IDENTITY.md         # Identidade visual, paleta de cores, tipografia e diretrizes de UI
 ├── CONTRIBUTING.md           # Guia passo a passo para novos desenvolvedores
+├── DATABASE_SCHEMA.md        # Modelo de dados relacional PostgreSQL (RS 1-10, 2D/3D, laudos)
 ├── pyproject.toml            # Configurações do projeto, Ruff e Pytest
 ├── requirements.txt          # Dependências de produção
 ├── requirements-dev.txt      # Dependências de desenvolvimento (testes + lint)
@@ -126,3 +127,4 @@ ruff format .
 - **Novo no projeto?** Leia o [CONTRIBUTING.md](CONTRIBUTING.md) para aprender a criar novos módulos, rotas e trabalhar com Git sem conflitos.
 - **Vai alterar a estrutura ou adicionar novas camadas?** Leia o [ARCHITECTURE.md](ARCHITECTURE.md) com as regras e convenções oficiais do projeto.
 - **Vai desenvolver telas, componentes ou relatórios?** Siga o [BRAND_IDENTITY.md](BRAND_IDENTITY.md) com a identidade visual oficial da plataforma **modellame**.
+- **Vai trabalhar com banco de dados ou criar endpoints de domínio?** Consulte o [DATABASE_SCHEMA.md](DATABASE_SCHEMA.md) com o diagrama ER e todas as tabelas PostgreSQL.

@@ -1,6 +1,10 @@
 """Fixtures globais do Pytest com banco de dados isolado em memória."""
 
 from collections.abc import Generator
+import os
+
+# Garante que a suíte de testes nunca conecte ao banco real configurado no .env
+os.environ["DATABASE_URL"] = "sqlite://"
 
 from fastapi.testclient import TestClient
 import pytest
