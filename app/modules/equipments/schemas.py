@@ -83,6 +83,96 @@ class EquipmentResponse(BaseModel):
     model_config = ConfigDict(from_attributes=True)
 
 
+class EquipmentUpdate(BaseModel):
+    """Payload para alteração parcial de um equipamento existente."""
+
+    system_id: uuid.UUID | None = None
+    parent_equipment_id: uuid.UUID | None = None
+    floor_id: uuid.UUID | None = None
+    zone_id: uuid.UUID | None = None
+
+    asset_code: str | None = Field(default=None, min_length=1, max_length=100)
+    serial_number: str | None = Field(default=None, max_length=120)
+    qr_code: str | None = Field(default=None, max_length=150)
+    is_public_visible: bool | None = None
+
+    equipment_type: str | None = Field(default=None, min_length=2, max_length=100)
+    brand: str | None = Field(default=None, max_length=100)
+    model: str | None = Field(default=None, max_length=100)
+    specs: dict | None = None
+
+    manufacture_date: date | None = None
+    installation_date: date | None = None
+    last_maintenance_date: date | None = None
+    next_maintenance_date: date | None = None
+    status: EquipmentStatus | None = None
+
+    location_description: str | None = Field(default=None, max_length=255)
+    pos_2d_x: float | None = None
+    pos_2d_y: float | None = None
+    pos_3d_x: float | None = None
+    pos_3d_y: float | None = None
+    pos_3d_z: float | None = None
+    rotation_3d: dict | None = None
+    model_3d_node_id: str | None = Field(default=None, max_length=150)
+
+
+class EquipmentDetailResponse(EquipmentResponse):
+    """Equipamento enriquecido com nomes legíveis de edifício, sistema, piso e setor."""
+
+    building_name: str | None = None
+    system_name: str | None = None
+    system_type: SystemType | None = None
+    floor_name: str | None = None
+    zone_name: str | None = None
+    public_url: str
+
+
+class BuildingOption(BaseModel):
+    id: uuid.UUID
+    name: str
+    code: str | None = None
+
+
+class SystemOption(BaseModel):
+    id: uuid.UUID
+    building_id: uuid.UUID
+    name: str
+    system_type: SystemType
+
+
+class FloorOption(BaseModel):
+    id: uuid.UUID
+    building_id: uuid.UUID
+    name: str
+    level_number: int
+
+
+class ZoneOption(BaseModel):
+    id: uuid.UUID
+    building_id: uuid.UUID
+    floor_id: uuid.UUID | None = None
+    name: str
+    code: str | None = None
+
+
+class ParentEquipmentOption(BaseModel):
+    id: uuid.UUID
+    building_id: uuid.UUID
+    asset_code: str
+    equipment_type: str
+
+
+class EquipmentFormOptionsResponse(BaseModel):
+    """Opções de selects para o formulário de registo e edição de equipamentos."""
+
+    buildings: list[BuildingOption]
+    systems: list[SystemOption]
+    floors: list[FloorOption]
+    zones: list[ZoneOption]
+    parent_equipments: list[ParentEquipmentOption]
+
+
 class PublicMaintenanceEvent(BaseModel):
     """Registro público (não sensível) de uma manutenção ou troca recente (RS 5)."""
 

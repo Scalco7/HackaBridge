@@ -4,12 +4,13 @@ Uso:
     python -m scripts.seed_demo
 """
 
-from datetime import date, datetime, timezone
+from datetime import date, datetime, timedelta, timezone
 from decimal import Decimal
 
-from sqlalchemy import select
+from sqlalchemy import func, select
 
 from app.core.database import SessionLocal, init_db
+from app.modules.alerts.models import Alert, AlertStatus, AlertType
 from app.modules.equipments.models import Equipment, EquipmentStatus, SafetySystem, SystemType
 from app.modules.maintenance.models import EquipmentMaintenancePlan, MaintenanceOperation, PlanStatus
 from app.modules.organizations.models import Building, Entity, ExternalCompany, Floor, Zone
@@ -272,6 +273,42 @@ def seed_demo_data() -> None:
                     next_due_date=date(2027, 1, 15),
                     status=PlanStatus.DUE_SOON,
                 )
+            )
+
+        # Notificações de teste no sino do header (apenas se ainda não houver alertas)
+        alerts_count = db.scalar(select(func.count()).select_from(Alert)) or 0
+        if alerts_count == 0:
+            now = datetime.now(timezone.utc)
+            db.add_all(
+                [
+                    Alert(
+                        entity_id=entity.id,
+                        building_id=building.id,
+                        equipment_id=extintor.id,
+                        alert_type=AlertType.CRITICAL_ANOMALY,
+                        status=AlertStatus.ACTIVE,
+                        message="Nova anomalia reportada no EXT-101 — verificar integridade do lacre.",
+                        triggered_at=now - timedelta(minutes=15),
+                    ),
+                    Alert(
+                        entity_id=entity.id,
+                        building_id=building.id,
+                        equipment_id=carretel.id,
+                        alert_type=AlertType.MAINTENANCE_DUE_60D,
+                        status=AlertStatus.ACTIVE,
+                        message="Ensaio de pressão do carretel RIA-201 vence em menos de 2 meses — agendar manutenção.",
+                        triggered_at=now - timedelta(hours=4),
+                    ),
+                    Alert(
+                        entity_id=entity.id,
+                        building_id=building.id,
+                        equipment_id=extintor.id,
+                        alert_type=AlertType.MISSING_INFO,
+                        status=AlertStatus.ACTIVE,
+                        message="Falta anexar o termo de responsabilidade da última recarga de extintores.",
+                        triggered_at=now - timedelta(days=1),
+                    ),
+                ]
             )
 
         db.commit()

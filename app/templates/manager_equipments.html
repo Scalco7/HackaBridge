@@ -1,0 +1,1000 @@
+<!DOCTYPE html>
+<html lang="pt-PT">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Gestão de Equipamentos — SOTER</title>
+  <link rel="icon" type="image/x-icon" href="/static/images/brand/logo.ico" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link
+    href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500&family=Libre+Franklin:wght@600;700;800&display=swap"
+    rel="stylesheet"
+  />
+  <link rel="stylesheet" href="/static/css/design-tokens.css" />
+  <link rel="stylesheet" href="/static/css/layout.css" />
+  <link rel="stylesheet" href="/static/css/alerts-bell.css" />
+  <style>
+    :root { --page-max-width: 1120px; }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: var(--font-sans);
+      font-size: 15px;
+      color: var(--text-primary);
+      background: var(--surface-subtle);
+      min-height: 100vh;
+    }
+
+    /* Container */
+    .page {
+      max-width: 1120px;
+      margin: 0 auto;
+      padding: 24px 24px 64px;
+    }
+    .page-header {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: flex-end;
+      justify-content: space-between;
+      gap: 16px;
+      margin-bottom: 24px;
+    }
+    .eyebrow {
+      font-family: var(--font-mono);
+      font-size: 12px;
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+      color: var(--text-secondary);
+      margin: 0 0 6px;
+    }
+    h1 {
+      margin: 0;
+      font-family: var(--font-display);
+      font-size: 28px;
+      font-weight: 700;
+      line-height: 1.2;
+    }
+    .subtitle {
+      margin: 6px 0 0;
+      color: var(--text-secondary);
+      font-size: 14px;
+    }
+
+    /* Botões */
+    .btn-primary {
+      min-height: 44px;
+      background: var(--brand-primary);
+      color: #ffffff;
+      border: none;
+      border-radius: var(--radius-control);
+      padding: 10px 18px;
+      font-family: var(--font-sans);
+      font-size: 14px;
+      font-weight: 600;
+      cursor: pointer;
+    }
+    .btn-primary:hover { background: var(--brand-primary-hover); }
+    .btn-primary:disabled { opacity: 0.6; cursor: not-allowed; }
+    .btn-secondary {
+      min-height: 36px;
+      background: var(--surface-base);
+      color: var(--text-primary);
+      border: 1px solid var(--border-technical);
+      border-radius: var(--radius-control);
+      padding: 7px 12px;
+      font-family: var(--font-sans);
+      font-size: 13px;
+      font-weight: 500;
+      cursor: pointer;
+      text-decoration: none;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+    }
+    .btn-secondary:hover { border-color: var(--brand-primary); background: var(--surface-subtle); }
+
+    /* Filtros */
+    .card {
+      background: var(--surface-base);
+      border: 1px solid var(--border-light);
+      border-radius: var(--radius-card);
+    }
+    .filters {
+      padding: 16px 20px;
+      border-bottom: 1px solid var(--border-light);
+      display: grid;
+      grid-template-columns: 2fr 1fr 1fr 1fr;
+      gap: 12px;
+    }
+    .filters input, .filters select {
+      width: 100%;
+      font-family: var(--font-sans);
+      font-size: 14px;
+      padding: 9px 11px;
+      border: 1px solid var(--border-technical);
+      border-radius: var(--radius-control);
+      background: var(--surface-base);
+      color: var(--text-primary);
+    }
+
+    /* Tabela */
+    .table-wrap { overflow-x: auto; }
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      text-align: left;
+    }
+    th {
+      font-size: 12px;
+      font-weight: 600;
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+      color: var(--text-secondary);
+      background: var(--surface-subtle);
+      padding: 12px 16px;
+      border-bottom: 1px solid var(--border-light);
+    }
+    td {
+      padding: 14px 16px;
+      border-bottom: 1px solid var(--border-light);
+      vertical-align: middle;
+      font-size: 14px;
+    }
+    tr:last-child td { border-bottom: none; }
+    tr:hover td { background: #fafafa; }
+    .mono { font-family: var(--font-mono); font-size: 13px; }
+    .muted { color: var(--text-secondary); font-size: 13px; display: block; margin-top: 2px; }
+
+    /* Badges */
+    .badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 4px 9px;
+      border-radius: var(--radius-control);
+      font-family: var(--font-mono);
+      font-size: 12px;
+      font-weight: 500;
+      text-transform: uppercase;
+      white-space: nowrap;
+    }
+    .badge-OK { color: var(--status-ok); background: var(--status-ok-bg); }
+    .badge-WARNING { color: var(--status-warning); background: var(--status-warning-bg); }
+    .badge-CRITICAL { color: var(--status-critical); background: var(--status-critical-bg); }
+    .badge-INACTIVE { color: var(--text-secondary); background: var(--surface-subtle); }
+
+    .row-actions {
+      display: flex;
+      gap: 8px;
+      justify-content: flex-end;
+      white-space: nowrap;
+    }
+    .empty-row {
+      text-align: center;
+      color: var(--text-secondary);
+      padding: 36px 16px;
+    }
+
+    /* Modal de Registo / Alteração */
+    .modal-backdrop {
+      position: fixed;
+      inset: 0;
+      background: rgba(34, 34, 34, 0.55);
+      display: none;
+      align-items: center;
+      justify-content: center;
+      padding: 16px;
+      z-index: 50;
+    }
+    .modal-backdrop.open { display: flex; }
+    .modal {
+      width: 100%;
+      max-width: 680px;
+      max-height: 92vh;
+      overflow-y: auto;
+      background: var(--surface-base);
+      border: 1px solid var(--border-technical);
+      border-radius: var(--radius-card);
+      padding: 24px;
+    }
+    .modal-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin-bottom: 18px;
+      padding-bottom: 12px;
+      border-bottom: 1px solid var(--border-light);
+    }
+    .modal-header h2 {
+      margin: 0;
+      font-family: var(--font-display);
+      font-size: 20px;
+    }
+    .form-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 14px;
+    }
+    .field { display: flex; flex-direction: column; gap: 5px; }
+    .field.full { grid-column: 1 / -1; }
+    .field label {
+      font-size: 13px;
+      font-weight: 600;
+      color: var(--text-primary);
+    }
+    .field input, .field select {
+      width: 100%;
+      font-family: var(--font-sans);
+      font-size: 14px;
+      padding: 9px 11px;
+      border: 1px solid var(--border-technical);
+      border-radius: var(--radius-control);
+      background: var(--surface-base);
+      color: var(--text-primary);
+    }
+    .checkbox-field {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      font-size: 14px;
+      margin-top: 4px;
+    }
+    .checkbox-field input { width: 16px; height: 16px; accent-color: var(--brand-primary); }
+
+    details.advanced-box {
+      grid-column: 1 / -1;
+      border: 1px solid var(--border-light);
+      border-radius: var(--radius-control);
+      padding: 12px 14px;
+      background: var(--surface-subtle);
+      margin-top: 4px;
+    }
+    details.advanced-box summary {
+      font-size: 13px;
+      font-weight: 600;
+      cursor: pointer;
+      color: var(--text-primary);
+    }
+    .advanced-grid {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 10px;
+      margin-top: 12px;
+    }
+
+    .form-error {
+      display: none;
+      background: var(--status-critical-bg);
+      border: 1px solid var(--status-critical);
+      color: var(--status-critical);
+      padding: 10px 12px;
+      border-radius: var(--radius-control);
+      font-size: 13px;
+      margin-bottom: 14px;
+    }
+    .form-error.visible { display: block; }
+    .modal-footer {
+      display: flex;
+      justify-content: flex-end;
+      gap: 10px;
+      margin-top: 20px;
+      padding-top: 14px;
+      border-top: 1px solid var(--border-light);
+    }
+
+    .toast {
+      position: fixed;
+      right: 24px;
+      bottom: 24px;
+      background: var(--brand-primary);
+      color: #ffffff;
+      padding: 12px 16px;
+      border-radius: var(--radius-control);
+      font-size: 13px;
+      opacity: 0;
+      transform: translateY(10px);
+      transition: 0.2s;
+      pointer-events: none;
+      z-index: 60;
+    }
+    .toast.show { opacity: 1; transform: translateY(0); }
+
+    /* Modal de Etiqueta QR Code */
+    .qr-modal {
+      max-width: 440px;
+      text-align: center;
+    }
+    .qr-label-card {
+      border: 2px solid var(--brand-primary);
+      border-radius: var(--radius-card);
+      padding: 20px 18px;
+      background: #ffffff;
+      margin: 0 auto 16px;
+    }
+    .qr-label-brand {
+      font-family: var(--font-display);
+      font-size: 13px;
+      font-weight: 800;
+      letter-spacing: 0.16em;
+      text-transform: uppercase;
+      color: var(--brand-primary);
+      margin-bottom: 12px;
+      padding-bottom: 10px;
+      border-bottom: 1px solid var(--border-light);
+    }
+    .qr-canvas-wrap {
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      min-height: 210px;
+      margin: 12px 0;
+    }
+    .qr-canvas-wrap img,
+    .qr-canvas-wrap canvas {
+      display: block;
+      border-radius: 4px;
+    }
+    .qr-code-title {
+      font-family: var(--font-mono);
+      font-size: 18px;
+      font-weight: 600;
+      color: var(--brand-primary);
+      margin: 8px 0 4px;
+    }
+    .qr-code-sub {
+      font-size: 13px;
+      color: var(--text-secondary);
+      margin: 0;
+    }
+    .qr-url-box {
+      font-family: var(--font-mono);
+      font-size: 12px;
+      color: var(--text-secondary);
+      background: var(--surface-subtle);
+      border: 1px solid var(--border-light);
+      border-radius: var(--radius-control);
+      padding: 8px 10px;
+      word-break: break-all;
+      margin-bottom: 16px;
+    }
+    .qr-actions {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: center;
+      gap: 8px;
+    }
+
+    @media (max-width: 760px) {
+      .filters { grid-template-columns: 1fr; }
+      .form-grid, .advanced-grid { grid-template-columns: 1fr; }
+    }
+  </style>
+</head>
+<body>
+  <header class="modellame-topbar">
+    <div class="modellame-topbar-inner">
+      <a class="modellame-brand" href="/" aria-label="MODELLAME">
+        <img src="/static/images/brand/logo-big.png" alt="MODELLAME" />
+      </a>
+      <div id="alertsBellMount"></div>
+    </div>
+  </header>
+
+  <main class="page">
+    <div class="page-back-bar">
+      <a href="/" class="page-back-link">
+        <svg width="16" height="16" viewBox="0 0 20 20" fill="none" aria-hidden="true">
+          <path d="M12.5 5L7.5 10L12.5 15" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" />
+        </svg>
+        <span>Voltar ao dashboard</span>
+      </a>
+    </div>
+    <div class="page-header">
+      <div>
+        <p class="eyebrow">GESTÃO DE INVENTÁRIO · GESTOR DE SEGURANÇA</p>
+        <h1>Equipamentos do Edifício</h1>
+        <p class="subtitle">Registe novos equipamentos ou atualize localização, estado e identificadores.</p>
+      </div>
+      <button type="button" class="btn-primary" id="newEquipmentBtn">+ Registar equipamento</button>
+    </div>
+
+    <section class="card">
+      <div class="filters">
+        <input id="searchInput" type="search" placeholder="Pesquisar por código (ex.: EXT-101), tipo ou série..." />
+        <select id="filterFloor"><option value="">Todos os pisos</option></select>
+        <select id="filterZone"><option value="">Todos os setores</option></select>
+        <select id="filterStatus">
+          <option value="">Todos os estados</option>
+          <option value="OK">Em dia</option>
+          <option value="WARNING">Manutenção próxima</option>
+          <option value="CRITICAL">Atenção crítica</option>
+          <option value="INACTIVE">Inativo</option>
+        </select>
+      </div>
+
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>Código</th>
+              <th>Equipamento</th>
+              <th>Localização</th>
+              <th>Estado</th>
+              <th>Próx. Manutenção</th>
+              <th style="text-align: right;">Ações</th>
+            </tr>
+          </thead>
+          <tbody id="equipmentTableBody">
+            <tr><td colspan="6" class="empty-row">A carregar equipamentos...</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
+  </main>
+
+  <!-- Modal Registo / Alteração -->
+  <div class="modal-backdrop" id="equipmentModal" role="dialog" aria-modal="true" aria-labelledby="modalTitle">
+    <div class="modal">
+      <div class="modal-header">
+        <h2 id="modalTitle">Registar equipamento</h2>
+        <button type="button" class="btn-secondary" id="closeModalBtn">Fechar</button>
+      </div>
+
+      <div id="formError" class="form-error" role="alert"></div>
+
+      <form id="equipmentForm">
+        <input type="hidden" id="editingId" />
+        <div class="form-grid">
+          <div class="field">
+            <label for="buildingSelect">Edifício *</label>
+            <select id="buildingSelect" required></select>
+          </div>
+          <div class="field">
+            <label for="systemSelect">Sistema de Segurança *</label>
+            <select id="systemSelect" required></select>
+          </div>
+
+          <div class="field">
+            <label for="assetCodeInput">Código Real do Equipamento *</label>
+            <input id="assetCodeInput" required maxlength="100" placeholder="Ex.: EXT-205" />
+          </div>
+          <div class="field">
+            <label for="equipmentTypeInput">Tipo de Equipamento *</label>
+            <input id="equipmentTypeInput" required maxlength="100" placeholder="Ex.: Extintor Pó ABC 6kg" />
+          </div>
+
+          <div class="field">
+            <label for="serialInput">N.º de Série</label>
+            <input id="serialInput" maxlength="120" placeholder="Opcional" />
+          </div>
+          <div class="field">
+            <label for="qrCodeInput">Código QR</label>
+            <input id="qrCodeInput" maxlength="150" placeholder="Ex.: QR-EXT-205 (opcional)" />
+          </div>
+
+          <div class="field">
+            <label for="brandInput">Marca</label>
+            <input id="brandInput" maxlength="100" placeholder="Opcional" />
+          </div>
+          <div class="field">
+            <label for="modelInput">Modelo</label>
+            <input id="modelInput" maxlength="100" placeholder="Opcional" />
+          </div>
+
+          <div class="field">
+            <label for="floorSelect">Piso / Andar</label>
+            <select id="floorSelect"><option value="">Sem piso definido</option></select>
+          </div>
+          <div class="field">
+            <label for="zoneSelect">Setor / Zona</label>
+            <select id="zoneSelect"><option value="">Sem setor definido</option></select>
+          </div>
+
+          <div class="field full">
+            <label for="locationDescInput">Descrição da localização</label>
+            <input id="locationDescInput" maxlength="255" placeholder="Ex.: Corredor da Pediatria, junto à saída de emergência" />
+          </div>
+
+          <div class="field">
+            <label for="statusSelect">Estado</label>
+            <select id="statusSelect">
+              <option value="OK">Em dia</option>
+              <option value="WARNING">Manutenção próxima</option>
+              <option value="CRITICAL">Atenção crítica</option>
+              <option value="INACTIVE">Inativo</option>
+            </select>
+          </div>
+          <div class="field">
+            <label for="nextMaintInput">Próxima manutenção prevista</label>
+            <input id="nextMaintInput" type="date" />
+          </div>
+
+          <div class="field">
+            <label for="lastMaintInput">Última manutenção</label>
+            <input id="lastMaintInput" type="date" />
+          </div>
+          <div class="field">
+            <label for="installDateInput">Data de instalação</label>
+            <input id="installDateInput" type="date" />
+          </div>
+
+          <div class="field full">
+            <label class="checkbox-field">
+              <input id="publicVisibleInput" type="checkbox" checked />
+              <span>Visível na página pública (consulta via QR Code)</span>
+            </label>
+          </div>
+
+          <details class="advanced-box">
+            <summary>Coordenadas 2D / 3D e Central SADI (opcional)</summary>
+            <div class="advanced-grid">
+              <div class="field" style="grid-column: 1 / -1;">
+                <label for="parentSelect">Equipamento pai (ex.: Central SADI)</label>
+                <select id="parentSelect"><option value="">Nenhum</option></select>
+              </div>
+              <div class="field">
+                <label for="pos2dX">Planta 2D — X (0 a 1)</label>
+                <input id="pos2dX" type="number" step="any" placeholder="0.45" />
+              </div>
+              <div class="field">
+                <label for="pos2dY">Planta 2D — Y (0 a 1)</label>
+                <input id="pos2dY" type="number" step="any" placeholder="0.60" />
+              </div>
+              <div class="field">
+                <label for="node3dInput">Nó / Mesh 3D</label>
+                <input id="node3dInput" maxlength="150" placeholder="mesh_ext_205" />
+              </div>
+              <div class="field">
+                <label for="pos3dX">3D — X</label>
+                <input id="pos3dX" type="number" step="any" />
+              </div>
+              <div class="field">
+                <label for="pos3dY">3D — Y</label>
+                <input id="pos3dY" type="number" step="any" />
+              </div>
+              <div class="field">
+                <label for="pos3dZ">3D — Z</label>
+                <input id="pos3dZ" type="number" step="any" />
+              </div>
+            </div>
+          </details>
+        </div>
+
+        <div class="modal-footer">
+          <button type="button" class="btn-secondary" id="cancelModalBtn">Cancelar</button>
+          <button type="submit" class="btn-primary" id="saveBtn">Guardar equipamento</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Modal de QR Code do Equipamento -->
+  <div class="modal-backdrop" id="qrModal" role="dialog" aria-modal="true" aria-labelledby="qrModalTitle">
+    <div class="modal qr-modal">
+      <div class="modal-header">
+        <h2 id="qrModalTitle">QR Code do Equipamento</h2>
+        <button type="button" class="btn-secondary" id="closeQrModalBtn">Fechar</button>
+      </div>
+
+      <div class="qr-label-card" id="qrLabelCard">
+        <div class="qr-label-brand">MODELLAME · SEGURANÇA</div>
+        <div class="qr-canvas-wrap" id="qrContainer"></div>
+        <div class="qr-code-title" id="qrAssetCode"></div>
+        <p class="qr-code-sub" id="qrEquipmentMeta"></p>
+      </div>
+
+      <div class="qr-url-box" id="qrUrlBox"></div>
+
+      <div class="qr-actions">
+        <button type="button" class="btn-primary" id="downloadQrBtn">Baixar PNG</button>
+        <button type="button" class="btn-secondary" id="printQrBtn">Imprimir etiqueta</button>
+        <button type="button" class="btn-secondary" id="copyQrUrlBtn">Copiar link</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="toast" id="toast" role="status" aria-live="polite"></div>
+
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
+  <script>
+    const STATUS_LABELS = {
+      OK: "Em dia",
+      WARNING: "Próx. manutenção",
+      CRITICAL: "Crítico",
+      INACTIVE: "Inativo",
+    };
+
+    let optionsData = { buildings: [], systems: [], floors: [], zones: [], parent_equipments: [] };
+    let equipmentsCache = [];
+
+    const tableBody = document.getElementById("equipmentTableBody");
+    const modal = document.getElementById("equipmentModal");
+    const form = document.getElementById("equipmentForm");
+    const formError = document.getElementById("formError");
+    const toast = document.getElementById("toast");
+
+    const buildingSelect = document.getElementById("buildingSelect");
+    const systemSelect = document.getElementById("systemSelect");
+    const floorSelect = document.getElementById("floorSelect");
+    const zoneSelect = document.getElementById("zoneSelect");
+    const parentSelect = document.getElementById("parentSelect");
+
+    function showToast(msg) {
+      toast.textContent = msg;
+      toast.classList.add("show");
+      setTimeout(() => toast.classList.remove("show"), 2600);
+    }
+
+    function escapeHtml(val) {
+      return String(val ?? "").replace(/[&<>"']/g, (c) => ({
+        "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;",
+      }[c]));
+    }
+
+    function formatDate(iso) {
+      if (!iso) return "—";
+      const [y, m, d] = iso.split("-");
+      return `${d}/${m}/${y}`;
+    }
+
+    async function loadOptions() {
+      const res = await fetch("/api/v1/equipments/options");
+      if (!res.ok) throw new Error("Erro ao carregar opções.");
+      optionsData = await res.json();
+
+      // Preencher filtros globais
+      const filterFloor = document.getElementById("filterFloor");
+      const filterZone = document.getElementById("filterZone");
+      filterFloor.innerHTML = '<option value="">Todos os pisos</option>' +
+        optionsData.floors.map((f) => `<option value="${f.id}">${escapeHtml(f.name)}</option>`).join("");
+      filterZone.innerHTML = '<option value="">Todos os setores</option>' +
+        optionsData.zones.map((z) => `<option value="${z.id}">${escapeHtml(z.name)}</option>`).join("");
+
+      buildingSelect.innerHTML = optionsData.buildings
+        .map((b) => `<option value="${b.id}">${escapeHtml(b.name)}</option>`)
+        .join("");
+
+      syncBuildingDependents();
+    }
+
+    function syncBuildingDependents(selected = {}) {
+      const bId = buildingSelect.value;
+      const systems = optionsData.systems.filter((s) => s.building_id === bId);
+      const floors = optionsData.floors.filter((f) => f.building_id === bId);
+      const zones = optionsData.zones.filter((z) => z.building_id === bId);
+      const parents = optionsData.parent_equipments.filter((p) => p.building_id === bId);
+
+      systemSelect.innerHTML = systems
+        .map((s) => `<option value="${s.id}">${escapeHtml(s.name)} (${s.system_type})</option>`)
+        .join("");
+      floorSelect.innerHTML = '<option value="">Sem piso definido</option>' +
+        floors.map((f) => `<option value="${f.id}">${escapeHtml(f.name)}</option>`).join("");
+      zoneSelect.innerHTML = '<option value="">Sem setor definido</option>' +
+        zones.map((z) => `<option value="${z.id}">${escapeHtml(z.name)}</option>`).join("");
+      parentSelect.innerHTML = '<option value="">Nenhum</option>' +
+        parents.map((p) => `<option value="${p.id}">${escapeHtml(p.asset_code)} — ${escapeHtml(p.equipment_type)}</option>`).join("");
+
+      if (selected.system_id) systemSelect.value = selected.system_id;
+      if (selected.floor_id) floorSelect.value = selected.floor_id;
+      if (selected.zone_id) zoneSelect.value = selected.zone_id;
+      if (selected.parent_equipment_id) parentSelect.value = selected.parent_equipment_id;
+    }
+
+    buildingSelect.addEventListener("change", () => syncBuildingDependents());
+
+    async function loadEquipments() {
+      const params = new URLSearchParams({ limit: "100" });
+      const search = document.getElementById("searchInput").value.trim();
+      const floorId = document.getElementById("filterFloor").value;
+      const zoneId = document.getElementById("filterZone").value;
+      const statusVal = document.getElementById("filterStatus").value;
+
+      if (search) params.set("search", search);
+      if (floorId) params.set("floor_id", floorId);
+      if (zoneId) params.set("zone_id", zoneId);
+      if (statusVal) params.set("status_filter", statusVal);
+
+      const res = await fetch(`/api/v1/equipments?${params.toString()}`);
+      if (!res.ok) {
+        tableBody.innerHTML = '<tr><td colspan="6" class="empty-row">Não foi possível carregar os equipamentos.</td></tr>';
+        return;
+      }
+      const data = await res.json();
+      equipmentsCache = data.items || [];
+
+      if (!equipmentsCache.length) {
+        tableBody.innerHTML = '<tr><td colspan="6" class="empty-row">Nenhum equipamento encontrado.</td></tr>';
+        return;
+      }
+
+      tableBody.innerHTML = equipmentsCache.map((eq) => {
+        const locParts = [eq.building_name, eq.floor_name, eq.zone_name].filter(Boolean).join(" · ");
+        return `
+          <tr>
+            <td>
+              <span class="mono" style="font-weight: 600;">${escapeHtml(eq.asset_code)}</span>
+              ${eq.qr_code ? `<span class="muted mono">${escapeHtml(eq.qr_code)}</span>` : ""}
+            </td>
+            <td>
+              <strong>${escapeHtml(eq.equipment_type)}</strong>
+              <span class="muted">${escapeHtml(eq.system_name || "")}</span>
+            </td>
+            <td>
+              ${escapeHtml(locParts || "—")}
+              ${eq.location_description ? `<span class="muted">${escapeHtml(eq.location_description)}</span>` : ""}
+            </td>
+            <td>
+              <span class="badge badge-${eq.status}">${STATUS_LABELS[eq.status] || eq.status}</span>
+            </td>
+            <td class="mono">${formatDate(eq.next_maintenance_date)}</td>
+            <td>
+              <div class="row-actions">
+                <button type="button" class="btn-secondary" data-qr="${eq.id}">QR Code</button>
+                <button type="button" class="btn-secondary" data-edit="${eq.id}">Editar</button>
+                <a class="btn-secondary" href="${escapeHtml(eq.public_url)}" target="_blank" rel="noopener">Página ↗</a>
+              </div>
+            </td>
+          </tr>
+        `;
+      }).join("");
+
+      tableBody.querySelectorAll("[data-qr]").forEach((btn) => {
+        btn.addEventListener("click", () => {
+          const eq = equipmentsCache.find((item) => item.id === btn.dataset.qr);
+          if (eq) openQrModal(eq);
+        });
+      });
+
+      tableBody.querySelectorAll("[data-edit]").forEach((btn) => {
+        btn.addEventListener("click", () => {
+          const eq = equipmentsCache.find((item) => item.id === btn.dataset.edit);
+          if (eq) openModal(eq);
+        });
+      });
+    }
+
+    function openModal(equipment = null) {
+      form.reset();
+      formError.classList.remove("visible");
+      formError.textContent = "";
+
+      if (equipment) {
+        document.getElementById("modalTitle").textContent = `Alterar equipamento (${equipment.asset_code})`;
+        document.getElementById("editingId").value = equipment.id;
+        buildingSelect.value = equipment.building_id;
+        buildingSelect.disabled = true;
+        syncBuildingDependents(equipment);
+
+        document.getElementById("assetCodeInput").value = equipment.asset_code || "";
+        document.getElementById("equipmentTypeInput").value = equipment.equipment_type || "";
+        document.getElementById("serialInput").value = equipment.serial_number || "";
+        document.getElementById("qrCodeInput").value = equipment.qr_code || "";
+        document.getElementById("brandInput").value = equipment.brand || "";
+        document.getElementById("modelInput").value = equipment.model || "";
+        document.getElementById("locationDescInput").value = equipment.location_description || "";
+        document.getElementById("statusSelect").value = equipment.status || "OK";
+        document.getElementById("nextMaintInput").value = equipment.next_maintenance_date || "";
+        document.getElementById("lastMaintInput").value = equipment.last_maintenance_date || "";
+        document.getElementById("installDateInput").value = equipment.installation_date || "";
+        document.getElementById("publicVisibleInput").checked = Boolean(equipment.is_public_visible);
+
+        document.getElementById("pos2dX").value = equipment.pos_2d_x ?? "";
+        document.getElementById("pos2dY").value = equipment.pos_2d_y ?? "";
+        document.getElementById("pos3dX").value = equipment.pos_3d_x ?? "";
+        document.getElementById("pos3dY").value = equipment.pos_3d_y ?? "";
+        document.getElementById("pos3dZ").value = equipment.pos_3d_z ?? "";
+        document.getElementById("node3dInput").value = equipment.model_3d_node_id || "";
+      } else {
+        document.getElementById("modalTitle").textContent = "Registar novo equipamento";
+        document.getElementById("editingId").value = "";
+        buildingSelect.disabled = false;
+        syncBuildingDependents();
+        document.getElementById("publicVisibleInput").checked = true;
+      }
+
+      modal.classList.add("open");
+    }
+
+    function closeModal() {
+      modal.classList.remove("open");
+    }
+
+    function toNullableFloat(id) {
+      const val = document.getElementById(id).value;
+      return val === "" ? null : Number(val);
+    }
+
+    function toNullableStr(id) {
+      const val = document.getElementById(id).value.trim();
+      return val === "" ? null : val;
+    }
+
+    form.addEventListener("submit", async (e) => {
+      e.preventDefault();
+      formError.classList.remove("visible");
+      const saveBtn = document.getElementById("saveBtn");
+      saveBtn.disabled = true;
+
+      const editingId = document.getElementById("editingId").value;
+      const payload = {
+        system_id: systemSelect.value,
+        floor_id: floorSelect.value || null,
+        zone_id: zoneSelect.value || null,
+        parent_equipment_id: parentSelect.value || null,
+        asset_code: document.getElementById("assetCodeInput").value.trim(),
+        equipment_type: document.getElementById("equipmentTypeInput").value.trim(),
+        serial_number: toNullableStr("serialInput"),
+        qr_code: toNullableStr("qrCodeInput"),
+        brand: toNullableStr("brandInput"),
+        model: toNullableStr("modelInput"),
+        location_description: toNullableStr("locationDescInput"),
+        status: document.getElementById("statusSelect").value,
+        next_maintenance_date: toNullableStr("nextMaintInput"),
+        last_maintenance_date: toNullableStr("lastMaintInput"),
+        installation_date: toNullableStr("installDateInput"),
+        is_public_visible: document.getElementById("publicVisibleInput").checked,
+        pos_2d_x: toNullableFloat("pos2dX"),
+        pos_2d_y: toNullableFloat("pos2dY"),
+        pos_3d_x: toNullableFloat("pos3dX"),
+        pos_3d_y: toNullableFloat("pos3dY"),
+        pos_3d_z: toNullableFloat("pos3dZ"),
+        model_3d_node_id: toNullableStr("node3dInput"),
+      };
+
+      if (!editingId) {
+        payload.building_id = buildingSelect.value;
+      }
+
+      try {
+        const url = editingId ? `/api/v1/equipments/${editingId}` : "/api/v1/equipments";
+        const method = editingId ? "PATCH" : "POST";
+        const res = await fetch(url, {
+          method,
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(payload),
+        });
+        const body = await res.json();
+        if (!res.ok) {
+          throw new Error(body?.error?.message || "Erro ao guardar equipamento.");
+        }
+        closeModal();
+        await loadOptions();
+        await loadEquipments();
+        showToast(editingId ? "Equipamento atualizado com sucesso." : "Equipamento registado com sucesso.");
+      } catch (err) {
+        formError.textContent = err.message;
+        formError.classList.add("visible");
+      } finally {
+        saveBtn.disabled = false;
+      }
+    });
+
+    document.getElementById("newEquipmentBtn").addEventListener("click", () => openModal(null));
+    document.getElementById("closeModalBtn").addEventListener("click", closeModal);
+    document.getElementById("cancelModalBtn").addEventListener("click", closeModal);
+    modal.addEventListener("click", (e) => { if (e.target === modal) closeModal(); });
+
+    // --- Modal de QR Code ---
+    const qrModal = document.getElementById("qrModal");
+    const qrContainer = document.getElementById("qrContainer");
+    const qrAssetCode = document.getElementById("qrAssetCode");
+    const qrEquipmentMeta = document.getElementById("qrEquipmentMeta");
+    const qrUrlBox = document.getElementById("qrUrlBox");
+    let currentQrEquipment = null;
+    let currentQrUrl = "";
+
+    function openQrModal(equipment) {
+      currentQrEquipment = equipment;
+      currentQrUrl = window.location.origin + equipment.public_url;
+      qrAssetCode.textContent = equipment.asset_code;
+      const loc = [equipment.building_name, equipment.floor_name, equipment.zone_name]
+        .filter(Boolean)
+        .join(" · ");
+      qrEquipmentMeta.textContent = [equipment.equipment_type, loc].filter(Boolean).join(" — ");
+      qrUrlBox.textContent = currentQrUrl;
+
+      qrContainer.innerHTML = "";
+      if (typeof QRCode !== "undefined") {
+        new QRCode(qrContainer, {
+          text: currentQrUrl,
+          width: 200,
+          height: 200,
+          colorDark: "#222222",
+          colorLight: "#ffffff",
+          correctLevel: QRCode.CorrectLevel.M,
+        });
+      } else {
+        qrContainer.innerHTML = '<p class="muted">Não foi possível carregar o gerador de QR Code.</p>';
+      }
+
+      qrModal.classList.add("open");
+    }
+
+    function closeQrModal() {
+      qrModal.classList.remove("open");
+    }
+
+    document.getElementById("closeQrModalBtn").addEventListener("click", closeQrModal);
+    qrModal.addEventListener("click", (e) => { if (e.target === qrModal) closeQrModal(); });
+
+    document.getElementById("downloadQrBtn").addEventListener("click", () => {
+      if (!currentQrEquipment) return;
+      const canvas = qrContainer.querySelector("canvas");
+      const img = qrContainer.querySelector("img");
+      const dataUrl = canvas ? canvas.toDataURL("image/png") : (img ? img.src : null);
+      if (!dataUrl) {
+        showToast("QR Code ainda não disponível para download.");
+        return;
+      }
+      const link = document.createElement("a");
+      link.href = dataUrl;
+      link.download = `qrcode-${currentQrEquipment.asset_code}.png`;
+      document.body.appendChild(link);
+      link.click();
+      link.remove();
+      showToast("QR Code baixado em PNG.");
+    });
+
+    document.getElementById("copyQrUrlBtn").addEventListener("click", async () => {
+      if (!currentQrUrl) return;
+      try {
+        await navigator.clipboard.writeText(currentQrUrl);
+        showToast("Link público copiado.");
+      } catch {
+        showToast("Não foi possível copiar o link.");
+      }
+    });
+
+    document.getElementById("printQrBtn").addEventListener("click", () => {
+      if (!currentQrEquipment) return;
+      const canvas = qrContainer.querySelector("canvas");
+      const img = qrContainer.querySelector("img");
+      const dataUrl = canvas ? canvas.toDataURL("image/png") : (img ? img.src : "");
+      const printWin = window.open("", "_blank", "width=460,height=620");
+      if (!printWin) {
+        showToast("Permita abrir a janela de impressão.");
+        return;
+      }
+      const loc = [currentQrEquipment.building_name, currentQrEquipment.floor_name, currentQrEquipment.zone_name]
+        .filter(Boolean)
+        .join(" · ");
+      printWin.document.write(`<!doctype html><html lang="pt-PT"><head><meta charset="utf-8"><title>Etiqueta QR — ${escapeHtml(currentQrEquipment.asset_code)}</title>
+        <style>
+          body{margin:0;padding:24px;font-family:Inter,Arial,sans-serif;color:#222;display:flex;justify-content:center}
+          .label{width:280px;border:2px solid #222;border-radius:8px;padding:18px;text-align:center}
+          .brand{font-weight:800;font-size:13px;letter-spacing:.16em;border-bottom:1px solid #d5d7d9;padding-bottom:10px;margin-bottom:14px}
+          img{width:190px;height:190px;display:block;margin:0 auto 12px}
+          .code{font-family:monospace;font-size:18px;font-weight:700;margin:4px 0}
+          .meta{font-size:12px;color:#525252;margin:2px 0 10px}
+          .hint{font-size:11px;color:#525252;border-top:1px solid #e2e4e8;padding-top:8px}
+        </style></head><body>
+        <div class="label">
+          <div class="brand">MODELLAME · SEGURANÇA</div>
+          <img src="${dataUrl}" alt="QR Code ${escapeHtml(currentQrEquipment.asset_code)}" />
+          <div class="code">${escapeHtml(currentQrEquipment.asset_code)}</div>
+          <div class="meta">${escapeHtml(currentQrEquipment.equipment_type)}<br/>${escapeHtml(loc)}</div>
+          <div class="hint">Leia o QR Code para consultar manutenções ou reportar anomalias</div>
+        </div>
+        <script>window.onload = () => { window.print(); };<\/script>
+      </body></html>`);
+      printWin.document.close();
+    });
+
+    ["searchInput", "filterFloor", "filterZone", "filterStatus"].forEach((id) => {
+      document.getElementById(id).addEventListener("input", loadEquipments);
+      document.getElementById(id).addEventListener("change", loadEquipments);
+    });
+
+    (async () => {
+      try {
+        await loadOptions();
+        await loadEquipments();
+      } catch (err) {
+        tableBody.innerHTML = '<tr><td colspan="6" class="empty-row">Erro ao inicializar gestão de equipamentos.</td></tr>';
+      }
+    })();
+  </script>
+  <script src="/static/js/alerts-bell.js"></script>
+</body>
+</html>

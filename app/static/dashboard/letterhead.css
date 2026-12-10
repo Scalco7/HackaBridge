@@ -8,3 +8,274 @@ header div{text-align:left;flex:1;letter-spacing:1px}.wordmark{display:block;fon
 h2{font-size:10pt;text-transform:uppercase;letter-spacing:1.4px;border-bottom:2px solid #222;margin:9mm 0 5mm;padding-bottom:2mm}h3{font-family:monospace;font-size:12pt;margin:0 0 1mm}.location{font-size:9pt;color:#555;margin:0 0 4mm}.event{border-left:1px solid #aaa;margin:3mm 0;padding:2mm 0 2mm 5mm}.event h4{font-size:9pt}.event p{font-size:9pt;line-height:1.65}.event h4 span{font:8pt monospace;color:#555}.event b{font-weight:600}footer{font-size:7pt;line-height:1.7;border-top:2px solid #222;margin-top:12mm;padding-top:4mm;letter-spacing:.1px}article{margin:0 0 6mm}
 @page{size:A4;margin:16mm 18mm 18mm}@media print{body{background:white}.paper{width:auto;min-height:0;border-top:3px solid #222;margin:0;padding:0;box-shadow:none}header{padding-top:4mm}h2,h3,.location{break-after:avoid}.event{break-inside:avoid}.toolbar{display:none}}
 @media screen and (max-width:820px){.paper{width:100%;padding:24px}.toolbar{margin:12px}.meta{gap:16px}}
+.document-checksum{font:7pt/1.6 monospace;overflow-wrap:anywhere;color:#525252}.report-documents article{border-bottom:1px solid #ddd;padding-bottom:5mm}.report-documents a{color:#222}.report-documents p{font-size:9pt}
+/* Estilo oficial Capítulo VI — Registos de Segurança (MAPS / A4 Paisagem) */
+
+* {
+  box-sizing: border-box;
+}
+
+body {
+  margin: 0;
+  background: #e5e7eb;
+  color: #111111;
+  font-family: Arial, "Helvetica Neue", Helvetica, sans-serif;
+  font-size: 9pt;
+  line-height: 1.35;
+}
+
+/* Barra superior apenas em tela (oculta na impressão/PDF) */
+.toolbar {
+  position: sticky;
+  top: 0;
+  z-index: 20;
+  background: #222222;
+  color: #ffffff;
+  padding: 12px 24px;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  box-shadow: 0 2px 10px rgba(0, 0, 0, 0.2);
+}
+
+.toolbar-left {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  font-size: 13px;
+}
+
+.toolbar-left strong {
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+.toolbar-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+}
+
+.toolbar select,
+.toolbar button {
+  font-family: Inter, Arial, sans-serif;
+  font-size: 13px;
+  border-radius: 6px;
+  padding: 8px 14px;
+  cursor: pointer;
+}
+
+.toolbar select {
+  background: #333333;
+  color: #ffffff;
+  border: 1px solid #555555;
+}
+
+.toolbar .btn-print {
+  background: #ffffff;
+  color: #222222;
+  border: 1px solid #ffffff;
+  font-weight: 600;
+}
+
+.toolbar .btn-print:hover {
+  background: #f0f0f0;
+}
+
+/* Folha A4 Paisagem (297mm x 210mm) */
+.sheet {
+  width: 297mm;
+  min-height: 202mm;
+  margin: 18px auto;
+  padding: 12mm 14mm 10mm;
+  background: #ffffff;
+  box-shadow: 0 6px 24px rgba(0, 0, 0, 0.14);
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  page-break-after: always;
+  break-after: page;
+}
+
+.sheet:last-of-type {
+  page-break-after: auto;
+  break-after: auto;
+}
+
+.sheet-body {
+  flex: 1;
+}
+
+/* Tabela oficial com cabeçalho de identificação do estabelecimento + RS */
+.rs-table {
+  width: 100%;
+  border-collapse: collapse;
+  table-layout: fixed;
+  border: 1px solid #111111;
+}
+
+.rs-table th,
+.rs-table td {
+  border: 1px solid #111111;
+  padding: 4px 6px;
+  vertical-align: middle;
+  word-wrap: break-word;
+  overflow-wrap: break-word;
+}
+
+.rs-table tr.title-row th {
+  background: #ffffff;
+  text-align: left;
+  font-size: 10pt;
+  font-weight: 700;
+  padding: 5px 8px;
+  text-transform: uppercase;
+}
+
+.rs-table tr.subtitle-row th {
+  background: #ffffff;
+  text-align: left;
+  font-size: 9.5pt;
+  font-weight: 700;
+  padding: 5px 8px;
+}
+
+.rs-table tr.col-head th {
+  background: #d9d9d9;
+  text-align: center;
+  font-size: 8.5pt;
+  font-weight: 600;
+  color: #111111;
+  padding: 5px 4px;
+}
+
+.rs-table tbody td {
+  height: 23px;
+  font-size: 8.5pt;
+  color: #111111;
+}
+
+.rs-table tbody td.center {
+  text-align: center;
+}
+
+.rs-table tbody td.right {
+  text-align: right;
+  white-space: nowrap;
+}
+
+/* Notas específicas do RS 1 */
+.rs-notes {
+  margin-top: 8px;
+  font-size: 8pt;
+  line-height: 1.45;
+  color: #111111;
+}
+
+.rs-notes p {
+  margin: 2px 0;
+}
+
+/* Layout de blocos estruturados para o RS 7 */
+.rs7-box {
+  width: 100%;
+  border-collapse: collapse;
+  border: 1px solid #111111;
+}
+
+.rs7-box th,
+.rs7-box td {
+  border: 1px solid #111111;
+  padding: 6px 8px;
+  vertical-align: top;
+}
+
+.rs7-box .rs7-band {
+  background: #d9d9d9;
+  text-align: center;
+  font-weight: 600;
+  font-size: 9pt;
+  padding: 5px;
+}
+
+.rs7-box .rs7-content {
+  height: 36mm;
+  font-size: 9pt;
+  white-space: pre-wrap;
+}
+
+.rs7-box .rs7-sign {
+  height: 14mm;
+  font-weight: 700;
+  font-size: 9pt;
+  vertical-align: bottom;
+}
+
+/* Rodapé oficial em caixa de 4 colunas (fiel às páginas 91–110 do MAPS) */
+.maps-footer {
+  width: 100%;
+  border-collapse: collapse;
+  margin-top: 10px;
+  border: 1px solid #111111;
+  font-size: 8pt;
+}
+
+.maps-footer td {
+  border: 1px solid #111111;
+  padding: 4px 8px;
+  text-align: center;
+  vertical-align: middle;
+}
+
+.maps-footer .ft-entity {
+  width: 20%;
+  font-weight: 700;
+  text-transform: uppercase;
+}
+
+.maps-footer .ft-meta {
+  width: 34%;
+}
+
+.maps-footer .ft-edition {
+  width: 16%;
+}
+
+.maps-footer .ft-building {
+  width: 30%;
+}
+
+.maps-footer .ft-bold {
+  font-weight: 700;
+}
+
+/* Impressão / Exportar PDF */
+@page {
+  size: A4 landscape;
+  margin: 10mm;
+}
+
+@media print {
+  body {
+    background: #ffffff;
+    -webkit-print-color-adjust: exact;
+    print-color-adjust: exact;
+  }
+
+  .toolbar {
+    display: none !important;
+  }
+
+  .sheet {
+    width: auto;
+    min-height: 186mm;
+    margin: 0;
+    padding: 0;
+    box-shadow: none;
+  }
+}
+/* Regras comuns às folhas RS e aos anexos documentais. */
+[hidden]{display:none!important}.report-masthead{display:flex;align-items:center;padding:0 0 4mm;margin-bottom:5mm;gap:6mm;border-bottom:2px solid #222}.report-masthead img{width:24mm;height:18mm;object-fit:contain;filter:brightness(0)}.report-masthead strong{font-size:16pt;letter-spacing:2px}.report-masthead small{display:block;font-size:7pt;letter-spacing:1px}.sheet p,.preserve-lines{white-space:pre-wrap;overflow-wrap:anywhere}.rs-table tbody td{white-space:pre-wrap}.rs-table thead{display:table-header-group}.rs-table tr{break-inside:avoid}#emptyFilter{padding:24px;text-align:center}.sheet-body{min-width:0}.maps-footer{break-inside:avoid}.doc-summary-strip{background:#f4f5f7;border:1px solid #d5d7d9;padding:8px 10px;border-radius:4px;font-size:8.5pt;margin:6px 0 10px}.doc-meta-table{width:100%;border-collapse:collapse;margin:8px 0 10px;font-size:8.5pt}.doc-meta-table td{border:1px solid #111;padding:5px 8px}.doc-summary-box{border:1px solid #111;padding:8px 10px;margin:8px 0;background:#fafafa}.doc-summary-box p{margin:4px 0 0;font-size:8.5pt}.doc-media-preview{margin:10px 0;text-align:center}.doc-media-preview img{max-width:100%;max-height:92mm;border:1px solid #aaa;border-radius:4px}.doc-pdf-link{margin:10px 0;font-size:8.5pt}.doc-pdf-link a{color:#111;font-weight:700}.document-checksum{font-family:monospace;font-size:7.5pt;color:#525252;margin-top:10px;border-top:1px solid #d5d7d9;padding-top:6px}@media screen and (max-width:1150px){.sheet{width:calc(100% - 24px);padding:20px}}@media print{.report-masthead{padding-top:0}.sheet{min-height:180mm}}

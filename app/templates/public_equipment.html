@@ -3,7 +3,8 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>{{ equipment.asset_code }} — {{ equipment.equipment_type }} | modellame</title>
+  <title>{{ equipment.asset_code }} — {{ equipment.equipment_type }} | SOTER</title>
+  <link rel="icon" type="image/x-icon" href="/static/images/brand/logo.ico" />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link
@@ -11,7 +12,9 @@
     rel="stylesheet"
   />
   <link rel="stylesheet" href="/static/css/design-tokens.css" />
+  <link rel="stylesheet" href="/static/css/layout.css" />
   <style>
+    :root { --page-max-width: 760px; }
     * { box-sizing: border-box; }
     body {
       margin: 0;
@@ -21,36 +24,6 @@
       color: var(--text-primary);
       background-color: var(--surface-subtle);
       padding-bottom: 92px;
-    }
-
-    /* Barra superior oficial (#222222) */
-    .topbar {
-      background-color: var(--brand-primary);
-      color: #ffffff;
-      padding: 14px 20px;
-      border-bottom: 1px solid #3a3a3a;
-    }
-    .topbar-inner {
-      max-width: 760px;
-      margin: 0 auto;
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      gap: 12px;
-    }
-    .brand {
-      display: inline-flex;
-      align-items: center;
-      gap: 10px;
-      text-decoration: none;
-      color: #ffffff;
-    }
-    .brand-wordmark {
-      font-family: var(--font-display);
-      font-weight: 800;
-      font-size: 16px;
-      letter-spacing: 0.14em;
-      text-transform: uppercase;
     }
 
     /* Container principal */
@@ -264,16 +237,10 @@
   </style>
 </head>
 <body>
-  <header class="topbar">
-    <div class="topbar-inner">
-      <div class="brand" aria-label="modellame">
-        <!-- Prisma trapezoidal técnico estilizado -->
-        <svg width="26" height="24" viewBox="0 0 28 24" fill="none" aria-hidden="true">
-          <polygon points="6,2 22,2 26,22 2,22" stroke="#FFFFFF" stroke-width="2" />
-          <line x1="9" y1="22" x2="14" y2="2" stroke="#FFFFFF" stroke-width="1.5" />
-          <line x1="19" y1="22" x2="14" y2="2" stroke="#FFFFFF" stroke-width="1.5" />
-        </svg>
-        <span class="brand-wordmark">MODELLAME</span>
+  <header class="modellame-topbar">
+    <div class="modellame-topbar-inner">
+      <div class="modellame-brand" aria-label="MODELLAME">
+        <img src="/static/images/brand/logo-big.png" alt="MODELLAME" />
       </div>
     </div>
   </header>

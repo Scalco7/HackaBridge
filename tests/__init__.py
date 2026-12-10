@@ -1,1 +1,1 @@
-"""Suíte de testes automatizados da plataforma HackaBridge."""
+"""Suíte de testes automatizados da plataforma SOTER."""

@@ -1,4 +1,4 @@
-"""Ponto de entrada (entrypoint) da aplicação HackaBridge."""
+"""Ponto de entrada (entrypoint) da aplicação SOTER."""
 
 from collections.abc import AsyncGenerator
 from contextlib import asynccontextmanager
@@ -28,7 +28,10 @@ logger = logging.getLogger(__name__)
 async def lifespan(_app: FastAPI) -> AsyncGenerator[None, None]:
     """Executa rotinas de inicialização e encerramento da aplicação."""
     logger.info("Inicializando %s v%s (%s)", settings.APP_NAME, settings.APP_VERSION, settings.ENVIRONMENT)
-    init_db()
+    try:
+        init_db()
+    except Exception:
+        logger.exception("Falha ao inicializar tabelas no banco de dados durante o startup.")
     yield
     logger.info("Encerrando %s", settings.APP_NAME)
 
@@ -57,6 +60,10 @@ def create_app() -> FastAPI:
     app.include_router(api_router, prefix=settings.API_V1_PREFIX)
     app.include_router(public_page_router)
     app.include_router(digital_twin_page_router)
+
+    @app.get("/favicon.ico", include_in_schema=False)
+    def favicon() -> FileResponse:
+        return FileResponse(STATIC_DIR / "images/brand/logo.ico", media_type="image/x-icon")
 
     @app.get("/", tags=["Root"], summary="Dashboard principal da plataforma")
     def root() -> FileResponse:

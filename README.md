@@ -1,4 +1,4 @@
-# HackaBridge
+# SOTER
 
 Plataforma online escalável desenvolvida em **Python** com **FastAPI**, organizada em uma arquitetura modular por domínio para facilitar o desenvolvimento paralelo em equipe durante o hackathon e evoluir com segurança para produção.
 
@@ -18,7 +18,7 @@ Plataforma online escalável desenvolvida em **Python** com **FastAPI**, organiz
 ## Estrutura do Projeto
 
 ```text
-HackaBridge/
+SOTER/
 ├── .env.example              # Modelo de variáveis de ambiente
 ├── .gitignore                # Arquivos ignorados pelo Git
 ├── ARCHITECTURE.md           # Instruções de arquitetura e regras para futuras alterações
