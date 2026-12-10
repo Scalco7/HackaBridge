@@ -1,11 +1,126 @@
 const refreshEveryMs = 5000;
-const state = { buildings: [], buildingId: null, floorId: null, selectedId: null, modelFloorView: null, view: '2d', zoom: 1, panX: 0, panY: 0, dragging: false, startX: 0, startY: 0 };
+const state = {
+  buildings: [],
+  buildingId: null,
+  floorId: null,
+  selectedId: null,
+  modelFloorView: null,
+  view: '2d',
+  zoom: 1,
+  panX: 0,
+  panY: 0,
+  dragging: false,
+  startX: 0,
+  startY: 0,
+  initialLoaded: false,
+  inFlight: false,
+  lastSignature: null,
+  iframeReady: false,
+  modelViewerLoaded: false,
+  loadedModelUrl: null,
+  preloadedImages: new Set(),
+};
 const byId = (id) => document.getElementById(id);
 const safe = (value) => String(value ?? '').replace(/[&<>"']/g, (char) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[char]);
 const allEquipment = () => state.building?.floors.flatMap((floor) => floor.equipments) ?? [];
 Object.defineProperty(state, 'building', { get() { return state.buildings.find((item) => item.id === state.buildingId); } });
 const currentFloor = () => state.building?.floors.find((floor) => floor.id === state.floorId) ?? state.building?.floors[0];
 const currentEquipment = () => currentFloor()?.equipments ?? [];
+
+function showMapLoader(title = 'A carregar planta 2D…', sub = 'A preparar a visualização do piso') {
+  const loader = byId('mapLoader');
+  if (!loader) return;
+  const titleEl = byId('mapLoaderTitle');
+  const subEl = byId('mapLoaderSub');
+  if (titleEl) titleEl.textContent = title;
+  if (subEl) subEl.textContent = sub;
+  loader.classList.remove('is-fading');
+  loader.hidden = false;
+}
+
+function hideMapLoader() {
+  const loader = byId('mapLoader');
+  if (!loader || loader.hidden) return;
+  loader.classList.add('is-fading');
+  window.setTimeout(() => {
+    if (loader.classList.contains('is-fading')) {
+      loader.hidden = true;
+      loader.classList.remove('is-fading');
+    }
+  }, 200);
+}
+
+function showModelLoader(title = 'A carregar modelo 3D…', sub = 'A transferir cena BIM e camadas SCIE', percent = null) {
+  const loader = byId('modelLoader');
+  if (!loader) return;
+  const titleEl = byId('modelLoaderTitle');
+  const subEl = byId('modelLoaderSub');
+  const barEl = byId('modelLoaderBar');
+  if (titleEl) titleEl.textContent = title;
+  if (subEl) subEl.textContent = sub;
+  if (barEl) {
+    if (typeof percent === 'number' && Number.isFinite(percent)) {
+      barEl.classList.add('is-determinate');
+      barEl.style.width = `${Math.max(4, Math.min(100, Math.round(percent)))}%`;
+    } else {
+      barEl.classList.remove('is-determinate');
+      barEl.style.width = '';
+    }
+  }
+  loader.classList.remove('is-fading');
+  loader.hidden = false;
+}
+
+function hideModelLoader() {
+  const loader = byId('modelLoader');
+  if (!loader || loader.hidden) return;
+  loader.classList.add('is-fading');
+  window.setTimeout(() => {
+    if (loader.classList.contains('is-fading')) {
+      loader.hidden = true;
+      loader.classList.remove('is-fading');
+    }
+  }, 220);
+}
+
+function ensureModelViewerLoaded() {
+  if (state.modelViewerLoaded || customElements.get('model-viewer')) {
+    state.modelViewerLoaded = true;
+    return Promise.resolve();
+  }
+  return new Promise((resolve, reject) => {
+    const existing = document.querySelector('script[data-model-viewer-loader]');
+    if (existing) {
+      existing.addEventListener('load', () => { state.modelViewerLoaded = true; resolve(); }, { once: true });
+      existing.addEventListener('error', reject, { once: true });
+      return;
+    }
+    const script = document.createElement('script');
+    script.type = 'module';
+    script.dataset.modelViewerLoader = '1';
+    script.src = 'https://ajax.googleapis.com/ajax/libs/model-viewer/4.0.0/model-viewer.min.js';
+    script.onload = () => { state.modelViewerLoaded = true; resolve(); };
+    script.onerror = reject;
+    document.head.appendChild(script);
+  });
+}
+
+function resolveFloorImageUrl(floor) {
+  if (!floor) return null;
+  return floor.plan_2d_url || (floor.level_number === 2 ? '/static/maps/piso-2.png' : floor.level_number === 1 ? '/static/maps/piso-1.png' : null);
+}
+
+function preloadSiblingFloors() {
+  const floors = state.building?.floors ?? [];
+  for (const floor of floors) {
+    const url = resolveFloorImageUrl(floor);
+    if (!url || state.preloadedImages.has(url)) continue;
+    state.preloadedImages.add(url);
+    const img = new Image();
+    img.decoding = 'async';
+    img.src = url;
+  }
+}
 
 function statusClass(status) {
   return ({ OK: 'ok', DUE_SOON: 'due', OVERDUE: 'overdue', CRITICAL: 'critical', INACTIVE: 'missing', MISSING_INFO: 'missing' })[status] || 'missing';
@@ -31,28 +146,52 @@ function markerPosition(equipment, floor) {
   return { left: Math.max(0, Math.min(100, (x / width) * 100)), top: Math.max(0, Math.min(100, (1 - y / height) * 100)) };
 }
 
-async function loadData({ preserveSelection = true } = {}) {
-  const response = await fetch('/api/v1/digital-twin/buildings', { cache: 'no-store' });
-  if (!response.ok) throw new Error('Não foi possível carregar as plantas e os equipamentos.');
-  const incoming = await response.json();
-  const oldBuilding = state.buildingId;
-  const oldFloor = state.floorId;
-  const oldSelected = state.selectedId;
-  state.buildings = incoming;
-  byId('loadError').hidden = true;
-  if (!state.buildings.length) {
-    render();
-    return;
+async function loadData({ preserveSelection = true, manual = false } = {}) {
+  if (state.inFlight) return;
+  state.inFlight = true;
+  const refreshBtn = byId('refreshButton');
+  if (manual && refreshBtn) refreshBtn.classList.add('is-spinning');
+  if (manual || !state.initialLoaded) {
+    byId('refreshState').textContent = 'A atualizar…';
   }
-  if (!state.buildings.some((building) => building.id === oldBuilding)) state.buildingId = state.buildings[0].id;
-  else state.buildingId = oldBuilding;
-  const floors = state.building?.floors ?? [];
-  state.floorId = floors.some((floor) => floor.id === oldFloor) ? oldFloor : floors[0]?.id ?? null;
-  const selectedStillExists = allEquipment().some((equipment) => equipment.id === oldSelected);
-  state.selectedId = preserveSelection && selectedStillExists ? oldSelected : null;
-  byId('refreshState').textContent = 'Atualizado agora';
-  byId('lastUpdated').textContent = `Última atualização: ${new Intl.DateTimeFormat('pt-BR', { hour: '2-digit', minute: '2-digit', second: '2-digit' }).format(new Date())}`;
-  render();
+  try {
+    const response = await fetch('/api/v1/digital-twin/buildings', { cache: 'no-store' });
+    if (!response.ok) throw new Error('Não foi possível carregar as plantas e os equipamentos.');
+    const rawText = await response.text();
+    const incoming = JSON.parse(rawText);
+    const unchanged = state.initialLoaded && rawText === state.lastSignature;
+    state.lastSignature = rawText;
+
+    byId('loadError').hidden = true;
+    byId('refreshState').textContent = 'Atualizado agora';
+    byId('lastUpdated').textContent = `Última atualização: ${new Intl.DateTimeFormat('pt-BR', { hour: '2-digit', minute: '2-digit', second: '2-digit' }).format(new Date())}`;
+
+    if (unchanged && !manual) return;
+
+    const oldBuilding = state.buildingId;
+    const oldFloor = state.floorId;
+    const oldSelected = state.selectedId;
+    state.buildings = incoming;
+    state.initialLoaded = true;
+    const summaryBar = byId('summaryBar');
+    if (summaryBar) summaryBar.classList.remove('is-loading');
+
+    if (!state.buildings.length) {
+      hideMapLoader();
+      render();
+      return;
+    }
+    if (!state.buildings.some((building) => building.id === oldBuilding)) state.buildingId = state.buildings[0].id;
+    else state.buildingId = oldBuilding;
+    const floors = state.building?.floors ?? [];
+    state.floorId = floors.some((floor) => floor.id === oldFloor) ? oldFloor : floors[0]?.id ?? null;
+    const selectedStillExists = allEquipment().some((equipment) => equipment.id === oldSelected);
+    state.selectedId = preserveSelection && selectedStillExists ? oldSelected : null;
+    render();
+  } finally {
+    state.inFlight = false;
+    if (refreshBtn) refreshBtn.classList.remove('is-spinning');
+  }
 }
 
 function render() {
@@ -67,7 +206,8 @@ function render() {
   renderFloorTabs();
   renderFloor();
   renderEquipmentList();
-  render3d();
+  // Só renderiza/sincroniza o 3D quando a aba 3D estiver ativa (evita carga pesada em segundo plano)
+  if (state.view === '3d') render3d();
 }
 
 function renderBuildingSelect() {
@@ -81,7 +221,13 @@ function renderFloorTabs() {
   byId('floorTabs').innerHTML = html;
   byId('floorTabs3d').innerHTML = html;
   for (const button of [...byId('floorTabs').querySelectorAll('[data-floor]'), ...byId('floorTabs3d').querySelectorAll('[data-floor]')]) {
-    button.addEventListener('click', () => { state.floorId = button.dataset.floor; state.modelFloorView = Number(state.building?.floors.find((floor) => floor.id === button.dataset.floor)?.level_number) || null; state.selectedId = null; resetZoom(); render(); });
+    button.addEventListener('click', () => {
+      state.floorId = button.dataset.floor;
+      state.modelFloorView = Number(state.building?.floors.find((floor) => floor.id === button.dataset.floor)?.level_number) || null;
+      state.selectedId = null;
+      resetZoom();
+      render();
+    });
   }
 }
 function renderFloor() {
@@ -89,10 +235,22 @@ function renderFloor() {
   byId('floorHeading').textContent = floor?.name || 'Piso não configurado';
   byId('equipmentCount').textContent = `${floor?.equipments.length ?? 0} equipamentos`;
   const image = byId('planImage');
-  const imageUrl = floor?.plan_2d_url || (floor?.level_number === 2 ? '/static/maps/piso-2.png' : floor?.level_number === 1 ? '/static/maps/piso-1.png' : null);
+  const imageUrl = resolveFloorImageUrl(floor);
   byId('mapEmpty').hidden = Boolean(floor && imageUrl);
-  image.hidden = !floor;
-  if (floor && imageUrl && image.getAttribute('src') !== imageUrl) image.src = imageUrl;
+  image.hidden = !floor || !imageUrl;
+
+  if (!floor || !imageUrl) {
+    hideMapLoader();
+  } else if (image.getAttribute('src') !== imageUrl) {
+    showMapLoader(`A carregar ${floor.name || 'planta 2D'}…`, 'A decodificar imagem de alta resolução');
+    image.classList.add('is-loading-img');
+    image.src = imageUrl;
+    state.preloadedImages.add(imageUrl);
+  } else if (image.complete && image.naturalWidth > 0) {
+    image.classList.remove('is-loading-img');
+    hideMapLoader();
+  }
+
   byId('mapScale').textContent = floor?.plan_2d_width && floor?.plan_2d_height ? `Planta de referência · ${floor.plan_2d_width} × ${floor.plan_2d_height} m` : 'Planta de referência';
   const area = byId('drawingArea');
   area.innerHTML = (floor?.equipments ?? []).map((equipment) => {
@@ -144,20 +302,40 @@ function render3d() {
   byId('modelHeading').textContent = state.modelFloorView === 'todos' ? 'Modelo 3D · Todos os pisos' : floor?.name ? `Modelo 3D · ${floor.name}` : 'Modelo 3D do edifício';
   placeholder.hidden = true;
   byId('modelNote').hidden = false;
+
   if (supportedModel) {
     viewer.hidden = false;
     frame.hidden = true;
-    if (viewer.getAttribute('src') !== modelUrl) viewer.src = modelUrl;
+    if (state.loadedModelUrl !== modelUrl) {
+      showModelLoader('A carregar modelo BIM…', 'A descarregar visualizador e geometria 3D', 12);
+      ensureModelViewerLoaded()
+        .then(() => {
+          if (viewer.getAttribute('src') !== modelUrl) viewer.src = modelUrl;
+        })
+        .catch(() => {
+          showModelLoader('Erro ao carregar visualizador 3D', 'Verifique a ligação de rede e tente novamente.');
+        });
+    } else {
+      hideModelLoader();
+    }
     byId('modelNote').textContent = 'Modelo BIM cadastrado. Clique num marcador para consultar o código, o estado e o vencimento.';
     renderHotspots(viewer, floor?.equipments ?? []);
   } else {
     viewer.hidden = true;
     viewer.removeAttribute('src');
     frame.hidden = false;
-    const localModel = '/static/digital-twin/model-3d.html';
-    if (frame.getAttribute('src') !== localModel) frame.src = localModel;
+    const localModel = frame.dataset.src || '/static/digital-twin/model-3d.html';
+    if (frame.getAttribute('src') !== localModel) {
+      state.iframeReady = false;
+      showModelLoader('A carregar modelo 3D…', 'A transferir cena BIM e biblioteca WebGL');
+      frame.src = localModel;
+    } else if (!state.iframeReady) {
+      showModelLoader('A preparar modelo 3D…', 'A inicializar geometria e camadas SCIE');
+    } else {
+      hideModelLoader();
+      syncModelFrame();
+    }
     byId('modelNote').textContent = 'Modelo IFC local. Clique num equipamento no modelo 3D ou na planta 2D para ver a ficha atualizada.';
-    syncModelFrame();
   }
   renderDetail(selected || null);
 }
@@ -211,7 +389,7 @@ function renderDetail(item) {
   const plans = item.plans?.length ? item.plans.map((plan) => `<div class="detail-line"><strong>${safe(plan.operation_name)}</strong><small>${safe(plan.status)} · ${safe(formatDate(plan.next_due_date))}</small></div>`).join('') : '<div class="detail-line">Nenhum plano de manutenção registado.</div>';
   const records = item.records?.length ? item.records.map((record) => `<div class="detail-line"><strong>${safe(record.rs_group)} · ${safe(record.title)}</strong><small>${safe(record.record_number)} · ${safe(new Intl.DateTimeFormat('pt-BR').format(new Date(record.occurred_at)))} · ${safe(record.status)}</small></div>`).join('') : '<div class="detail-line">Nenhum registo associado.</div>';
   panel.innerHTML = `<div class="panel-heading"><div><p class="eyebrow">DETALHAMENTO DO EQUIPAMENTO</p><h2>${safe(shortCode(item))}</h2></div><button type="button" class="refresh-button" id="refreshDetail" aria-label="Atualizar detalhes">↻</button></div><div class="detail-card"><code class="detail-code">${safe(item.asset_code)}</code><h3 class="detail-title">${safe(item.equipment_type)}</h3><p class="detail-meta">${safe(item.floor_name || '')}${item.zone_name ? ` · ${safe(item.zone_name)}` : ''}${item.location_description ? ` · ${safe(item.location_description)}` : ''}</p><div class="detail-status ${cls}"><i class="status-dot ${cls}"></i>${safe(item.status_label)}</div><p class="detail-meta">Última manutenção: ${safe(formatDate(item.last_maintenance_date))}<br>Próximo vencimento: ${safe(nextDate)}<br>Anomalias abertas: ${safe(item.open_anomalies_count)}</p></div><section class="detail-section"><h3>Planos e vencimentos</h3>${plans}</section><section class="detail-section"><h3>Registos recentes</h3>${records}</section>`;
-  byId('refreshDetail').addEventListener('click', () => loadData());
+  byId('refreshDetail').addEventListener('click', () => loadData({ manual: true }));
 }
 function applyTransform() {
   const world = byId('mapWorld');
@@ -231,6 +409,37 @@ function setZoom(nextZoom, centerX, centerY) {
 }
 function resetZoom() { state.zoom = 1; state.panX = 0; state.panY = 0; applyTransform(); }
 
+const planImageEl = byId('planImage');
+if (planImageEl) {
+  planImageEl.addEventListener('load', () => {
+    planImageEl.classList.remove('is-loading-img');
+    hideMapLoader();
+    preloadSiblingFloors();
+  });
+  planImageEl.addEventListener('error', () => {
+    planImageEl.classList.remove('is-loading-img');
+    hideMapLoader();
+    byId('mapEmpty').hidden = false;
+  });
+}
+
+const modelViewerEl = byId('modelViewer');
+if (modelViewerEl) {
+  modelViewerEl.addEventListener('progress', (event) => {
+    const progress = Number(event.detail?.totalProgress ?? 0) * 100;
+    if (progress < 100) {
+      showModelLoader('A carregar modelo BIM…', `A descarregar geometria 3D (${Math.round(progress)}%)`, progress);
+    }
+  });
+  modelViewerEl.addEventListener('load', () => {
+    state.loadedModelUrl = modelViewerEl.getAttribute('src');
+    hideModelLoader();
+  });
+  modelViewerEl.addEventListener('error', () => {
+    showModelLoader('Erro ao carregar modelo BIM', 'Não foi possível abrir o ficheiro 3D deste piso.');
+  });
+}
+
 document.querySelectorAll('.view-tab').forEach((tab) => tab.addEventListener('click', () => setView(tab.dataset.view)));
 byId('buildingSelect').addEventListener('change', (event) => { state.buildingId = event.target.value; state.floorId = state.building?.floors[0]?.id ?? null; state.selectedId = null; resetZoom(); render(); });
 byId('backToPlan').addEventListener('click', () => setView('2d'));
@@ -238,10 +447,25 @@ byId('chooseEquipment').addEventListener('click', () => setView('2d'));
 byId('zoomIn').addEventListener('click', () => setZoom(state.zoom * 1.2));
 byId('zoomOut').addEventListener('click', () => setZoom(state.zoom / 1.2));
 byId('zoomReset').addEventListener('click', resetZoom);
-byId('refreshButton').addEventListener('click', () => loadData());
-byId('artifactFrame').addEventListener('load', syncModelFrame);
+byId('refreshButton').addEventListener('click', () => loadData({ manual: true }));
+byId('artifactFrame').addEventListener('load', () => {
+  if (!state.iframeReady && state.view === '3d') {
+    showModelLoader('A preparar modelo 3D…', 'A inicializar geometria e camadas SCIE');
+  }
+  syncModelFrame();
+});
 window.addEventListener('message', (event) => {
   if (event.origin !== location.origin || !event.data) return;
+  if (event.data.type === 'scie-model-ready') {
+    state.iframeReady = true;
+    hideModelLoader();
+    syncModelFrame();
+    return;
+  }
+  if (event.data.type === 'scie-model-error') {
+    showModelLoader('Não foi possível abrir o modelo 3D', event.data.message || 'Erro ao inicializar cena WebGL.');
+    return;
+  }
   if (event.data.type === 'scie-model-floor-selection') {
     const floorNumber = event.data.floor_number === 'todos' ? 'todos' : Number(event.data.floor_number);
     state.modelFloorView = floorNumber;
@@ -250,7 +474,7 @@ window.addEventListener('message', (event) => {
     renderFloorTabs();
     renderFloor();
     renderEquipmentList();
-    render3d();
+    if (state.view === '3d') render3d();
     return;
   }
   if (event.data.type !== 'scie-model-selection') return;
@@ -275,5 +499,13 @@ byId('mapViewport').addEventListener('pointerup', () => { state.dragging = false
 byId('mapViewport').addEventListener('pointercancel', () => { state.dragging = false; byId('mapViewport').classList.remove('dragging'); });
 document.addEventListener('visibilitychange', () => { if (!document.hidden) loadData(); });
 window.addEventListener('focus', () => loadData());
-loadData().catch((error) => { byId('loadError').hidden = false; byId('loadError').textContent = error.message; byId('refreshState').textContent = 'Falha ao atualizar'; });
-window.setInterval(() => loadData().catch(() => { byId('refreshState').textContent = 'Sem atualização'; }), refreshEveryMs);
+loadData().catch((error) => {
+  hideMapLoader();
+  byId('loadError').hidden = false;
+  byId('loadError').textContent = error.message;
+  byId('refreshState').textContent = 'Falha ao atualizar';
+});
+window.setInterval(() => {
+  if (document.hidden || state.inFlight) return;
+  loadData().catch(() => { byId('refreshState').textContent = 'Sem atualização'; });
+}, refreshEveryMs);

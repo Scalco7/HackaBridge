@@ -1,0 +1,246 @@
+{% extends "base_app.html" %}
+
+{% block meta_description %}Arquivo documental SCIE — laudos técnicos, termos de responsabilidade e certificados com retenção mínima de 10 anos.{% endblock %}
+{% block title %}Documentos — SOTER{% endblock %}
+{% block topbar_section_label %}ARQUIVO DOCUMENTAL{% endblock %}
+
+{% block head_extra %}
+  <link rel="stylesheet" href="/static/dashboard/documents.css?v=3" />
+  <style>
+    .filters-bar {
+      padding: 16px 20px;
+      border-bottom: 1px solid var(--border-light);
+      display: grid;
+      grid-template-columns: 2fr 1fr;
+      gap: 12px;
+    }
+    .filters-bar input,
+    .filters-bar select {
+      width: 100%;
+      font-family: var(--font-sans);
+      font-size: 14px;
+      padding: 9px 11px;
+      border: 1px solid var(--border-technical);
+      border-radius: var(--radius-control);
+      background: var(--surface-base);
+      color: var(--text-primary);
+    }
+
+    .docs-list-wrap {
+      padding: 20px;
+    }
+    .docs-grid {
+      display: grid;
+      gap: 14px;
+    }
+    .doc-item {
+      background: var(--surface-base);
+      border: 1px solid var(--border-light);
+      border-radius: var(--radius-card);
+      padding: 20px;
+      display: grid;
+      gap: 10px;
+    }
+    .doc-item-top {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: flex-start;
+      justify-content: space-between;
+      gap: 10px;
+    }
+    .doc-item h2 {
+      margin: 0;
+      font-family: var(--font-display);
+      font-size: 18px;
+      font-weight: 600;
+      color: var(--text-primary);
+    }
+    .doc-type-badge {
+      font-family: var(--font-mono);
+      font-size: 11px;
+      font-weight: 600;
+      text-transform: uppercase;
+      padding: 4px 9px;
+      border-radius: var(--radius-control);
+      background: var(--surface-subtle);
+      border: 1px solid var(--border-light);
+      color: var(--text-primary);
+      white-space: nowrap;
+    }
+    .doc-meta-line {
+      margin: 0;
+      font-size: 13px;
+      color: var(--text-secondary);
+      display: flex;
+      flex-wrap: wrap;
+      gap: 10px;
+    }
+    .doc-summary {
+      margin: 0;
+      font-size: 14px;
+      line-height: 1.55;
+      color: var(--text-primary);
+      white-space: pre-wrap;
+      overflow-wrap: anywhere;
+    }
+    .doc-footer {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      padding-top: 10px;
+      border-top: 1px solid var(--border-light);
+    }
+    .doc-retention {
+      font-family: var(--font-mono);
+      font-size: 11.5px;
+      color: var(--text-secondary);
+    }
+    .doc-integrity {
+      font-size: 12.5px;
+      color: var(--text-secondary);
+    }
+    .doc-integrity summary { cursor: pointer; font-weight: 500; }
+    .doc-integrity code {
+      display: inline-block;
+      margin-top: 6px;
+      font-family: var(--font-mono);
+      font-size: 11px;
+      background: var(--surface-subtle);
+      padding: 4px 8px;
+      border-radius: 4px;
+      overflow-wrap: anywhere;
+    }
+    .docs-empty {
+      text-align: center;
+      color: var(--text-secondary);
+      padding: 36px 16px;
+      font-size: 14px;
+    }
+
+    @media (max-width: 760px) {
+      .filters-bar { grid-template-columns: 1fr; }
+    }
+  </style>
+{% endblock %}
+
+{% block content %}
+  <div class="page-header">
+    <div>
+      <p class="eyebrow">ARQUIVO DOCUMENTAL · RETENÇÃO MÍNIMA 10 ANOS</p>
+      <h1>Documentos e laudos</h1>
+      <p class="subtitle" id="docsCountSubtitle">Originais de laudos técnicos, termos de responsabilidade e certificados com integridade SHA-256.</p>
+    </div>
+    <button type="button" class="btn-primary" id="openAddDocBtn">
+      <i data-lucide="plus" width="17" height="17"></i>
+      <span>Adicionar documento</span>
+    </button>
+  </div>
+
+  <section class="card">
+    <div class="filters-bar">
+      <input
+        id="docSearchInput"
+        type="search"
+        placeholder="Pesquisar por título, referência, empresa emissora ou equipamento (ex.: EXT-001)..."
+      />
+      <select id="docTypeFilter" aria-label="Filtrar por tipo de documento">
+        <option value="">Todos os tipos</option>
+        <option value="TECHNICAL_REPORT">Laudo técnico</option>
+        <option value="RESPONSIBILITY_TERM">Termo de responsabilidade</option>
+        <option value="INSPECTION_REPORT">Relatório de inspeção</option>
+        <option value="PHOTO_EVIDENCE">Fotografia de evidência</option>
+        <option value="CERTIFICATE">Certificado</option>
+        <option value="OTHER">Outro documento</option>
+      </select>
+    </div>
+
+    <div class="docs-list-wrap">
+      <div class="docs-grid" id="documentsList" aria-live="polite" aria-busy="true">
+        <div class="skel-card" style="padding:20px;gap:12px;" aria-hidden="true">
+          <div class="skel-row-flex"><span class="skel skel-title" style="width:44%;"></span><span class="skel skel-badge" style="width:118px;"></span></div>
+          <span class="skel skel-line-sm" style="width:68%;"></span>
+          <span class="skel skel-line" style="width:92%;"></span>
+          <div class="skel-row-flex" style="padding-top:8px;border-top:1px solid var(--border-light);"><span class="skel skel-line-sm" style="width:36%;"></span><span class="skel skel-btn" style="width:168px;"></span></div>
+        </div>
+        <div class="skel-card" style="padding:20px;gap:12px;" aria-hidden="true">
+          <div class="skel-row-flex"><span class="skel skel-title" style="width:38%;"></span><span class="skel skel-badge" style="width:136px;"></span></div>
+          <span class="skel skel-line-sm" style="width:60%;"></span>
+          <span class="skel skel-line" style="width:84%;"></span>
+          <div class="skel-row-flex" style="padding-top:8px;border-top:1px solid var(--border-light);"><span class="skel skel-line-sm" style="width:34%;"></span><span class="skel skel-btn" style="width:168px;"></span></div>
+        </div>
+        <div class="skel-card" style="padding:20px;gap:12px;" aria-hidden="true">
+          <div class="skel-row-flex"><span class="skel skel-title" style="width:50%;"></span><span class="skel skel-badge" style="width:108px;"></span></div>
+          <span class="skel skel-line-sm" style="width:64%;"></span>
+          <span class="skel skel-line" style="width:88%;"></span>
+          <div class="skel-row-flex" style="padding-top:8px;border-top:1px solid var(--border-light);"><span class="skel skel-line-sm" style="width:38%;"></span><span class="skel skel-btn" style="width:168px;"></span></div>
+        </div>
+      </div>
+    </div>
+  </section>
+{% endblock %}
+
+{% block modals %}
+  <dialog id="documentDialog" aria-labelledby="documentTitle">
+    <form id="documentForm">
+      <div class="document-dialog-heading">
+        <h2 id="documentTitle">Adicionar documento</h2>
+        <button type="button" id="closeDocument" class="btn-secondary" aria-label="Fechar formulário">Fechar</button>
+      </div>
+      <p>Guarde o original e registe as informações que devem constar no relatório oficial.</p>
+      <label class="upload-box">Ficheiro ou fotografia
+        <input type="file" name="file" accept="application/pdf,image/jpeg,image/png,image/webp" required />
+        <small>PDF, JPEG, PNG ou WebP · até 15 MB. No telemóvel pode escolher uma fotografia.</small>
+        <small>Ao selecionar, o ficheiro é enviado ao Gemini para sugerir os campos. Reveja antes de guardar.</small>
+      </label>
+      <div class="extraction-progress">
+        <p id="extractionStatus" role="status" aria-live="polite">Selecione um documento para preencher automaticamente.</p>
+        <button id="retryExtraction" class="btn-secondary" type="button" hidden>Tentar extração novamente</button>
+      </div>
+      <label>Título
+        <input name="title" maxlength="200" required placeholder="Ex.: Laudo de manutenção dos extintores" />
+      </label>
+      <div class="form-row">
+        <label>Tipo
+          <select name="document_type" required>
+            <option value="TECHNICAL_REPORT">Laudo técnico</option>
+            <option value="RESPONSIBILITY_TERM">Termo de responsabilidade</option>
+            <option value="INSPECTION_REPORT">Relatório de inspeção</option>
+            <option value="PHOTO_EVIDENCE">Fotografia de evidência</option>
+            <option value="CERTIFICATE">Certificado</option>
+            <option value="OTHER">Outro documento</option>
+          </select>
+        </label>
+        <label>Data de emissão
+          <input name="issued_at" type="date" required />
+        </label>
+      </div>
+      <div class="form-row">
+        <label>Empresa / técnico emissor
+          <input name="issuer" maxlength="150" required />
+        </label>
+        <label>Referência (opcional)
+          <input name="reference" maxlength="120" placeholder="Número do laudo ou termo" />
+        </label>
+      </div>
+      <label>Equipamentos abrangidos (opcional)
+        <input name="equipment_codes" maxlength="1000" placeholder="EXT-001, EXT-002" />
+        <small>Separe as referências por vírgulas. Deixe vazio para documentos gerais do edifício.</small>
+      </label>
+      <label>Informações para o relatório
+        <textarea name="summary" rows="4" maxlength="10000" required placeholder="Descreva os trabalhos realizados, resultados e observações do documento."></textarea>
+        <small>Os dados extraídos são sugestões. Pode editar todos os campos antes de guardar.</small>
+      </label>
+      <p class="retention-note">O original será conservado por, no mínimo, 10 anos a partir do envio. Uma correção deve ser enviada como novo documento.</p>
+      <p id="documentError" role="alert" hidden></p>
+      <div class="form-actions">
+        <button type="submit" class="btn-primary" id="saveDocument">Guardar documento</button>
+      </div>
+    </form>
+  </dialog>
+{% endblock %}
+
+{% block scripts %}
+  <script src="/static/js/documents-page.js?v=4"></script>
+{% endblock %}

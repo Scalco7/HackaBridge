@@ -7,37 +7,163 @@ async function getDashboardData() {
 
 const dashboard = document.querySelector('#dashboard');
 const resolution = document.querySelector('#resolution');
+const quickActionsBar = document.querySelector('#quickActionsBar');
 const toast = document.querySelector('#toast');
 let data;
+let availableEquipments = [];
 
 function safe(value) {
   return String(value ?? '').replace(/[&<>"']/g, (char) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[char]);
 }
+
 function notify(message) {
+  if (typeof window.soterNotify === 'function') {
+    window.soterNotify(message);
+    return;
+  }
+  if (!toast) return;
   toast.textContent = message; toast.classList.add('show');
   window.setTimeout(() => toast.classList.remove('show'), 2800);
+}
+
+function refreshIcons() {
+  if (window.lucide && typeof window.lucide.createIcons === 'function') {
+    window.lucide.createIcons();
+  }
+}
+
+async function fetchAvailableEquipments(force = false) {
+  if (availableEquipments.length && !force) return availableEquipments;
+  try {
+    const res = await fetch('/api/v1/equipments?limit=100');
+    if (!res.ok) return availableEquipments;
+    const body = await res.json();
+    availableEquipments = body.items || [];
+  } catch {
+    // mantém cache atual
+  }
+  return availableEquipments;
 }
 
 function renderDashboard() {
   dashboard.hidden = false;
   resolution.hidden = true;
-  document.querySelector('#buildingName').textContent = data.building;
-  document.querySelector('#today').textContent = data.date;
-  document.querySelector('#profileButton').textContent = data.manager;
+  if (quickActionsBar) quickActionsBar.hidden = false;
+
+  const buildingNameEl = document.querySelector('#buildingName');
+  if (buildingNameEl && data.building) buildingNameEl.textContent = data.building;
+  const todayEl = document.querySelector('#today');
+  if (todayEl && data.date) todayEl.textContent = data.date;
+  const profileNameEl = document.querySelector('#profileName');
+  const profileAvatarEl = document.querySelector('#profileAvatar');
+  if (profileNameEl && data.manager) {
+    profileNameEl.textContent = data.manager;
+    if (profileAvatarEl) {
+      profileAvatarEl.textContent = data.manager
+        .split(/\s+/)
+        .filter(Boolean)
+        .slice(0, 2)
+        .map((p) => p[0].toUpperCase())
+        .join('');
+    }
+  }
+
   const urgent = [...data.incidents].sort((a, b) => Number(b.priority === 'Urgente') - Number(a.priority === 'Urgente'));
   const busy = new Set([...urgent, ...data.maintenance].map(item => item.id));
   const healthy = (data.healthy || []).filter(item => !busy.has(item.id));
-  const section = (items, tone, title, caption, action) => `<section class="equipment-section ${tone}"><div class="equipment-heading"><div><h2><span class="signal" aria-hidden="true"></span>${title} <small>${items.length}</small></h2><p>${caption}</p></div>${action && items.length ? `<button class="text-button" id="${action.id}">${action.label}</button>` : ''}</div><div class="equipment-grid">${items.map(item => `<article class="equipment-card"><div class="card-top"><code>${safe(item.id)}</code>${tone !== 'green' ? `<input type="checkbox" class="row-select" aria-label="Selecionar ${safe(item.id)}" ${tone === 'red' ? 'data-incident-select' : 'data-maint-select'}="${safe(item.id)}">` : '<span aria-hidden="true">✓</span>'}</div><h3>${safe(item.equipment)}</h3><p class="card-location">${safe(item.location)}</p><p class="card-detail">${safe(tone === 'red' ? item.description : tone === 'amber' ? 'Manutenção até ' + item.dueDate : 'Próxima manutenção: ' + item.dueDate)}</p><div class="card-bottom"><span class="state-label">${tone === 'red' ? '! Avaria pendente' : tone === 'amber' ? '◷ Manutenção próxima' : '✓ Em dia'}</span>${tone === 'red' ? `<button class="text-button" data-resolve="${safe(item.id)}">Tratar →</button>` : tone === 'amber' ? `<button class="text-button" data-maintain="${safe(item.id)}">Registar →</button>` : ''}</div></article>`).join('') || '<p class="empty">Nenhum equipamento nesta situação.</p>'}</div></section>`;
+  const sectionIcon = (tone) =>
+    tone === 'red' ? 'alert-triangle' : tone === 'amber' ? 'calendar-clock' : 'shield-check';
+
+  const section = (items, tone, title, caption, action) => `
+    <section class="equipment-section ${tone}">
+      <div class="equipment-heading">
+        <div>
+          <h2><i data-lucide="${sectionIcon(tone)}" class="section-status-icon" width="18" height="18"></i>${title} <small>${items.length}</small></h2>
+          <p>${caption}</p>
+        </div>
+        ${action && items.length ? `<button class="text-button" id="${action.id}">${action.label}</button>` : ''}
+      </div>
+      <div class="equipment-grid">
+        ${items.map((item) => {
+          const compactSub = tone === 'red'
+            ? `${item.location} · ${item.reportedAt || item.priority || ''}`
+            : `${item.location} · até ${item.dueDate}`;
+          const detailText = tone === 'red'
+            ? item.description
+            : tone === 'amber'
+              ? `Manutenção prevista até ${item.dueDate}${item.daysUntil != null ? ` (em ${item.daysUntil} dias)` : ''}.`
+              : `Próxima manutenção prevista: ${item.dueDate}.`;
+          const stateText = tone === 'red'
+            ? `${item.priority || 'Avaria pendente'}`
+            : tone === 'amber'
+              ? 'Manutenção próxima'
+              : 'Em dia';
+          const actionBtn = tone === 'red'
+            ? `<button class="text-button btn-with-icon" type="button" data-resolve="${safe(item.id)}"><span>Tratar</span><i data-lucide="arrow-right" width="13" height="13"></i></button>`
+            : tone === 'amber'
+              ? `<button class="text-button btn-with-icon" type="button" data-maintain="${safe(item.id)}"><span>Registar</span><i data-lucide="arrow-right" width="13" height="13"></i></button>`
+              : '';
+          return `
+            <article class="equipment-card" data-expand-card tabindex="0" aria-expanded="false">
+              <div class="card-top">
+                <div class="card-top-left">
+                  ${tone !== 'green' ? `<input type="checkbox" class="row-select" aria-label="Selecionar ${safe(item.id)}" ${tone === 'red' ? 'data-incident-select' : 'data-maint-select'}="${safe(item.id)}">` : ''}
+                  <code>${safe(item.id)}</code>
+                </div>
+                <i data-lucide="chevron-down" class="card-chevron" width="16" height="16"></i>
+              </div>
+              <h3>${safe(item.equipment)}</h3>
+              <p class="card-compact-meta">${safe(compactSub)}</p>
+              <div class="card-expand-wrap">
+                <div class="card-expand-inner">
+                  <div class="card-expand-body">
+                    <p class="card-location"><strong>Local:</strong> ${safe(item.location)}</p>
+                    <p class="card-detail">${safe(detailText)}</p>
+                    <div class="card-bottom">
+                      <span class="state-label">
+                        <i data-lucide="${sectionIcon(tone)}" width="12" height="12"></i>
+                        ${safe(stateText)}
+                      </span>
+                      ${actionBtn}
+                    </div>
+                  </div>
+                </div>
+              </div>
+            </article>`;
+        }).join('') || '<p class="empty">Nenhum equipamento nesta situação.</p>'}
+      </div>
+    </section>`;
+
   dashboard.innerHTML = '<div class="equipment-board">' +
-    section(urgent, 'red', 'Precisa de atenção', 'Avarias por resolver, por ordem de urgência.', { id: 'resolveSelected', label: 'Tratar selecionadas' }) +
-    section(data.maintenance, 'amber', 'Planear manutenção', 'Antecedência de 2 meses para organizar a intervenção.', { id: 'maintainSelected', label: 'Registar selecionadas' }) +
+    section(urgent, 'red', 'Precisa de atenção', 'Avarias por resolver (RS 3), por ordem de urgência. Clique num cartão para expandir.', { id: 'resolveSelected', label: 'Tratar selecionadas' }) +
+    section(data.maintenance, 'amber', 'Planear manutenção', 'Antecedência de 2 meses para organizar a intervenção periódica (RS 5). Clique para ver detalhes.', { id: 'maintainSelected', label: 'Registar selecionadas' }) +
     section(healthy, 'green', 'Tudo em dia', 'Sem intervenção necessária neste momento.') + '</div>';
-  dashboard.querySelectorAll('[data-resolve]').forEach(button => button.onclick = () => openResolution([button.dataset.resolve]));
-  dashboard.querySelectorAll('[data-maintain]').forEach(button => button.onclick = () => openMaintenance([button.dataset.maintain]));
+
+  dashboard.querySelectorAll('[data-expand-card]').forEach((card) => {
+    const toggleCard = () => {
+      const next = card.classList.toggle('expanded');
+      card.setAttribute('aria-expanded', String(next));
+    };
+    card.addEventListener('click', (event) => {
+      if (event.target.closest('button, input, a')) return;
+      toggleCard();
+    });
+    card.addEventListener('keydown', (event) => {
+      if (event.target !== card) return;
+      if (event.key === 'Enter' || event.key === ' ') {
+        event.preventDefault();
+        toggleCard();
+      }
+    });
+  });
+
+  dashboard.querySelectorAll('[data-resolve]').forEach(button => button.onclick = (e) => { e.stopPropagation(); openResolution([button.dataset.resolve]); });
+  dashboard.querySelectorAll('[data-maintain]').forEach(button => button.onclick = (e) => { e.stopPropagation(); openMaintenance([button.dataset.maintain]); });
   const resolve = document.querySelector('#resolveSelected');
   if (resolve) resolve.onclick = () => openResolution([...dashboard.querySelectorAll('[data-incident-select]:checked')].map(node => node.dataset.incidentSelect));
   const maintain = document.querySelector('#maintainSelected');
   if (maintain) maintain.onclick = () => openMaintenance([...dashboard.querySelectorAll('[data-maint-select]:checked')].map(node => node.dataset.maintSelect));
+  refreshIcons();
 }
 
 async function fetchArchivedDocsSafe() {
@@ -69,35 +195,108 @@ async function uploadMandatoryDocument({ file, documentType, title, issuedAt, is
   return result;
 }
 
+/**
+ * Formulário unificado de conclusão de manutenção (RS 5):
+ * - mode === 'incident': fecha ticket de anomalia RS 3 -> gera RS 5
+ * - mode === 'maintenance': conclui manutenção agendada selecionada no board -> gera RS 5
+ * - mode === 'periodic': botão principal do dashboard "Finalizar manutenção periódica" -> permite escolher 1+ equipamentos -> gera RS 5
+ */
 async function openInterventionForm(ids, mode) {
   const isIncident = mode === 'incident';
-  if (!ids.length) {
-    return notify(isIncident ? 'Selecione pelo menos uma avaria.' : 'Selecione pelo menos uma manutenção.');
+  const isPeriodic = mode === 'periodic';
+
+  let selected = [];
+  let pickerEquipments = [];
+
+  if (isPeriodic) {
+    pickerEquipments = await fetchAvailableEquipments(true);
+  } else {
+    if (!ids.length) {
+      return notify(isIncident ? 'Selecione pelo menos uma avaria.' : 'Selecione pelo menos uma manutenção.');
+    }
+    const sourceList = isIncident ? data.incidents : data.maintenance;
+    selected = sourceList.filter((item) => ids.includes(item.id));
+    if (!selected.length) return;
   }
-  const sourceList = isIncident ? data.incidents : data.maintenance;
-  const selected = sourceList.filter((item) => ids.includes(item.id));
-  if (!selected.length) return;
 
   const archivedDocs = await fetchArchivedDocsSafe();
   const techReports = archivedDocs.filter((d) => d.document_type === 'TECHNICAL_REPORT');
   const respTerms = archivedDocs.filter((d) => d.document_type === 'RESPONSIBILITY_TERM');
   const todayIso = new Date().toISOString().slice(0, 10);
 
+  const eyebrowLabel = isIncident
+    ? `REGISTO DE RESOLUÇÃO (RS 3 → RS 5) · ${selected.length} ITEM(S)`
+    : isPeriodic
+      ? 'FINALIZAR MANUTENÇÃO PERIÓDICA · RS 5'
+      : `REGISTO DE MANUTENÇÃO PERIÓDICA (RS 5) · ${selected.length} ITEM(S)`;
+
+  const headingTitle = isIncident
+    ? 'Registar resolução e documentos obrigatórios'
+    : 'Finalizar manutenção periódica (RS 5)';
+
+  let equipmentSelectionHtml = '';
+  if (isPeriodic) {
+    if (pickerEquipments.length) {
+      equipmentSelectionHtml = `
+        <div class="periodic-picker-box">
+          <div>
+            <strong>Equipamentos incluídos na manutenção periódica *</strong>
+            <small>Selecione um ou mais equipamentos verificados pelo técnico.</small>
+          </div>
+          <div class="periodic-eq-grid">
+            ${pickerEquipments.map((eq) => {
+              const loc = [eq.floor_name, eq.zone_name].filter(Boolean).join(' · ');
+              return `
+                <label class="periodic-eq-option">
+                  <input type="checkbox" name="periodic_equipment_id" value="${safe(eq.id)}" data-code="${safe(eq.asset_code)}" />
+                  <span>
+                    <code>${safe(eq.asset_code)}</code> · ${safe(eq.equipment_type)}
+                    ${loc ? `<br><small>${safe(loc)}</small>` : ''}
+                  </span>
+                </label>`;
+            }).join('')}
+          </div>
+        </div>`;
+    } else {
+      const fallbackItems = [...(data?.maintenance || []), ...(data?.healthy || [])];
+      equipmentSelectionHtml = `
+        <div class="periodic-picker-box">
+          <div>
+            <strong>Equipamentos incluídos na manutenção periódica *</strong>
+            <small>Selecione um ou mais equipamentos verificados pelo técnico.</small>
+          </div>
+          <div class="periodic-eq-grid">
+            ${fallbackItems.map((eq) => `
+              <label class="periodic-eq-option">
+                <input type="checkbox" name="periodic_equipment_code" value="${safe(eq.id)}" data-code="${safe(eq.id)}" />
+                <span><code>${safe(eq.id)}</code> · ${safe(eq.equipment)}<br><small>${safe(eq.location)}</small></span>
+              </label>
+            `).join('') || '<p class="empty">Nenhum equipamento registado (cadastre em Gerir equipamentos).</p>'}
+          </div>
+        </div>`;
+    }
+  } else {
+    equipmentSelectionHtml = `
+      <div class="selected-items">
+        ${selected.map((item) => `<div><strong>${safe(item.equipment)} · ${safe(item.id)}</strong><small>${safe(item.description || ('Manutenção prevista até ' + item.dueDate))} · ${safe(item.location)}</small></div>`).join('')}
+      </div>`;
+  }
+
   dashboard.hidden = true;
+  if (quickActionsBar) quickActionsBar.hidden = true;
   resolution.hidden = false;
   resolution.innerHTML = `
     <button class="back-link" id="back">← Voltar ao resumo</button>
     <div class="form-card">
-      <p class="eyebrow">${isIncident ? 'REGISTO DE RESOLUÇÃO (RS 3 → RS 5)' : 'REGISTO DE MANUTENÇÃO DE ROTINA (RS 5)'} · ${selected.length} ITEM(S)</p>
-      <h1>${isIncident ? 'Registar resolução e documentos obrigatórios' : 'Registar manutenção e documentos obrigatórios'}</h1>
+      <p class="eyebrow">${eyebrowLabel}</p>
+      <h1>${headingTitle}</h1>
       <p class="form-intro">
-        Para conformidade SCIE, toda a manutenção (de rotina ou corretiva) exige o <strong>Laudo Técnico / Relatório de Manutenção</strong> e a <strong>Declaração / Termo de Responsabilidade</strong> arquivados.
+        Para conformidade SCIE (RS 5), toda a manutenção periódica ou corretiva exige o <strong>Laudo Técnico / Relatório de Manutenção</strong> e a <strong>Declaração / Termo de Responsabilidade</strong> arquivados.
       </p>
-      <div class="selected-items">
-        ${selected.map((item) => `<div><strong>${safe(item.equipment)} · ${safe(item.id)}</strong><small>${safe(item.description || ('Manutenção prevista até ' + item.dueDate))} · ${safe(item.location)}</small></div>`).join('')}
-      </div>
       <div id="resolveError" class="form-error-inline" hidden role="alert"></div>
       <form id="resolveForm">
+        ${equipmentSelectionHtml}
+
         <div class="mandatory-docs-block">
           <div class="mandatory-docs-title">
             <span>Documentos obrigatórios da intervenção</span>
@@ -132,14 +331,14 @@ async function openInterventionForm(ids, mode) {
           </div>
         </div>
 
-        <label>Descrição do trabalho realizado
+        <label>Descrição do trabalho realizado *
           <textarea name="work" rows="4" required placeholder="Descreva a verificação, reparação, recarga ou substituição realizada..."></textarea>
         </label>
         <div class="form-row">
-          <label>Data da intervenção
+          <label>Data da intervenção *
             <input name="date" type="date" value="${todayIso}" max="${todayIso}" required>
           </label>
-          <label>Responsável / empresa executora
+          <label>Responsável / empresa executora *
             <input name="provider" required placeholder="Nome do técnico ou empresa certificada">
           </label>
         </div>
@@ -155,8 +354,8 @@ async function openInterventionForm(ids, mode) {
           <textarea name="notes" rows="2" placeholder="Notas complementares para o registo RS 5..."></textarea>
         </label>
         <div class="form-actions">
-          <button class="text-button" type="button" id="cancelResolution">Cancelar</button>
-          <button class="button" type="submit" id="saveResolutionBtn">Guardar manutenção e documentos</button>
+          <button class="btn-secondary" type="button" id="cancelResolution">Cancelar</button>
+          <button class="btn-primary" type="submit" id="saveResolutionBtn">Guardar manutenção (RS 5)</button>
         </div>
       </form>
     </div>`;
@@ -164,7 +363,6 @@ async function openInterventionForm(ids, mode) {
   document.querySelector('#back').onclick = closeResolution;
   document.querySelector('#cancelResolution').onclick = closeResolution;
 
-  // Sugestão automática via parser de PDF já existente ao selecionar o Laudo Técnico
   const resolveForm = document.querySelector('#resolveForm');
   const techReportFileInput = document.querySelector('#techReportFile');
   const techExtractStatus = document.querySelector('#techExtractStatus');
@@ -208,6 +406,28 @@ async function openInterventionForm(ids, mode) {
     errorEl.hidden = true;
 
     const fields = new FormData(event.currentTarget);
+
+    let equipmentIds = [];
+    let equipmentCodes = [];
+    if (isPeriodic) {
+      const checkedIdNodes = [...resolveForm.querySelectorAll('input[name="periodic_equipment_id"]:checked')];
+      const checkedCodeNodes = [...resolveForm.querySelectorAll('input[name="periodic_equipment_code"]:checked')];
+      equipmentIds = checkedIdNodes.map((n) => n.value);
+      equipmentCodes = [
+        ...checkedIdNodes.map((n) => n.dataset.code),
+        ...checkedCodeNodes.map((n) => n.dataset.code || n.value),
+      ].filter(Boolean);
+
+      if (!equipmentIds.length && !equipmentCodes.length) {
+        errorEl.textContent = 'Selecione pelo menos um equipamento para finalizar a manutenção periódica (RS 5).';
+        errorEl.hidden = false;
+        errorEl.scrollIntoView({ behavior: 'smooth', block: 'center' });
+        return;
+      }
+    } else {
+      equipmentCodes = selected.map((item) => item.id);
+    }
+
     const techFile = fields.get('technical_report_file');
     const existingTechId = String(fields.get('existing_technical_report_id') || '').trim();
     const termFile = fields.get('responsibility_term_file');
@@ -232,10 +452,10 @@ async function openInterventionForm(ids, mode) {
     const reference = String(fields.get('reference') || '').trim();
     const materials = String(fields.get('materials') || '').trim();
     const notes = String(fields.get('notes') || '').trim();
-    const eqCodes = selected.map((item) => item.id).join(', ');
+    const eqCodesStr = equipmentCodes.join(', ');
 
     saveBtn.disabled = true;
-    saveBtn.textContent = 'A guardar documentos…';
+    saveBtn.textContent = 'A guardar RS 5 e documentos…';
 
     try {
       let savedTech = techReports.find((d) => d.id === existingTechId) || null;
@@ -243,11 +463,11 @@ async function openInterventionForm(ids, mode) {
         savedTech = await uploadMandatoryDocument({
           file: techFile,
           documentType: 'TECHNICAL_REPORT',
-          title: `Laudo Técnico — ${eqCodes}`,
+          title: `Laudo Técnico — ${eqCodesStr}`,
           issuedAt: resolvedAt,
           issuer: provider,
           reference,
-          equipmentCodes: eqCodes,
+          equipmentCodes: eqCodesStr,
           summary: [work, materials ? `Materiais: ${materials}` : '', notes].filter(Boolean).join('\n'),
         });
       }
@@ -257,43 +477,67 @@ async function openInterventionForm(ids, mode) {
         savedTerm = await uploadMandatoryDocument({
           file: termFile,
           documentType: 'RESPONSIBILITY_TERM',
-          title: `Declaração de Responsabilidade — ${eqCodes}`,
+          title: `Declaração de Responsabilidade — ${eqCodesStr}`,
           issuedAt: resolvedAt,
           issuer: provider,
           reference: reference ? `TR-${reference}` : '',
-          equipmentCodes: eqCodes,
-          summary: `Termo de responsabilidade referente à intervenção em ${eqCodes}: ${work}`,
+          equipmentCodes: eqCodesStr,
+          summary: `Termo de responsabilidade referente à intervenção em ${eqCodesStr}: ${work}`,
         });
       }
 
-      selected.forEach((item) => {
-        data.history.unshift({
-          ...item,
-          resolvedAt,
-          work,
-          provider,
-          reference: reference || savedTech?.reference || item.id,
-          materials,
-          notes,
-          technicalReportDoc: savedTech,
-          responsibilityTermDoc: savedTerm,
-        });
+      // Persiste o registo oficial RS 5 na API
+      const rs5Res = await fetch('/api/v1/safety-records/rs5', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          equipment_ids: equipmentIds,
+          equipment_codes: equipmentCodes,
+          maintenance_kind: isIncident ? 'corrective' : 'periodic',
+          work_description: work,
+          performed_at: resolvedAt,
+          provider_name: provider,
+          report_reference: reference || null,
+          materials: materials || null,
+          observations: notes || null,
+          technical_report_document_id: savedTech.id,
+          responsibility_term_document_id: savedTerm.id,
+        }),
       });
+      const rs5Body = await rs5Res.json();
+      if (!rs5Res.ok) {
+        throw new Error(rs5Body.error?.message || 'Erro ao registar a manutenção RS 5.');
+      }
 
       if (isIncident) {
+        selected.forEach((item) => {
+          data.history.unshift({
+            ...item,
+            resolvedAt,
+            work,
+            provider,
+            reference: rs5Body.record_number || reference || item.id,
+            materials,
+            notes,
+            technicalReportDoc: savedTech,
+            responsibilityTermDoc: savedTerm,
+          });
+        });
         data.incidents = data.incidents.filter((item) => !ids.includes(item.id));
-      } else {
+      } else if (mode === 'maintenance') {
         data.maintenance = data.maintenance.filter((item) => !ids.includes(item.id));
+      } else if (isPeriodic && data?.maintenance) {
+        data.maintenance = data.maintenance.filter((item) => !equipmentCodes.includes(item.id));
       }
 
       closeResolution();
-      notify('Manutenção, laudo técnico e declaração de responsabilidade guardados.');
+      notify(`${rs5Body.message} Documentos arquivados.`);
     } catch (err) {
-      errorEl.textContent = err.message || 'Erro ao guardar os documentos obrigatórios.';
+      errorEl.textContent = err.message || 'Erro ao guardar a manutenção RS 5.';
       errorEl.hidden = false;
     } finally {
       saveBtn.disabled = false;
-      saveBtn.textContent = 'Guardar manutenção e documentos';
+      saveBtn.textContent = 'Guardar manutenção (RS 5)';
     }
   };
   window.scrollTo(0, 0);
@@ -307,55 +551,53 @@ function openMaintenance(ids) {
   openInterventionForm(ids, 'maintenance');
 }
 
-function closeResolution() { resolution.hidden = true; dashboard.hidden = false; renderDashboard(); }
-
-function showHistory() {
-  dashboard.hidden = false; resolution.hidden = true;
-  dashboard.innerHTML = `<button class="back-link" id="backDashboard">← Voltar ao resumo</button><section class="section"><div class="section-heading"><div><h2>Histórico de avarias e manutenções</h2><p>Resoluções e manutenções registadas neste edifício com laudo técnico e declaração de responsabilidade</p></div></div>${data.history.length ? data.history.map((item) => `<article class="record"><span class="mark done">✓</span><div class="record-copy"><strong>${safe(item.equipment)} · ${safe(item.id)}</strong><p>${safe(item.work)}</p><small>${safe(item.resolvedAt)} · ${safe(item.provider)} · ${safe(item.location)}</small>${item.materials ? `<small>Materiais: ${safe(item.materials)}</small>` : ''}<div class="doc-status-chips">${item.technicalReportDoc ? `<a class="doc-chip" href="/api/v1/documents/${encodeURIComponent(item.technicalReportDoc.id)}/download">✓ Laudo Técnico</a>` : ''}${item.responsibilityTermDoc ? `<a class="doc-chip" href="/api/v1/documents/${encodeURIComponent(item.responsibilityTermDoc.id)}/download">✓ Declaração de Responsabilidade</a>` : ''}</div></div></article>`).join('') : '<p class="empty">Ainda não há registos no histórico.</p>'}</section>`;
-  document.querySelector('#backDashboard').onclick = renderDashboard;
+function closeResolution() {
+  resolution.hidden = true;
+  dashboard.hidden = false;
+  if (quickActionsBar) quickActionsBar.hidden = false;
+  renderDashboard();
 }
 
-document.querySelector('[data-view="dashboard"]').onclick = () => { closeResolution(); document.querySelector('#sideMenu').classList.remove('open'); };
-document.querySelector('#historyButton').onclick = () => { showHistory(); document.querySelector('#sideMenu').classList.remove('open'); };
-document.querySelector('#menuToggle').onclick = () => document.querySelector('#sideMenu').classList.toggle('open');
+// --- Compatibilidade com links legados (#history / #documents) ---
+if (location.hash === '#history') {
+  window.location.replace('/historico');
+} else if (location.hash === '#documents') {
+  window.location.replace('/documentos');
+}
 
-// --- Modal: Novo report / pedido de manutenção ---
-const newReportBtn = document.querySelector('#newReportBtn');
+// --- Botão 1: Registar anomalia (RS 3) -> cria ticket de manutenção ---
+const actionRegisterAnomalyBtn = document.querySelector('#actionRegisterAnomalyBtn');
 const newReportDialog = document.querySelector('#newReportDialog');
 const newReportForm = document.querySelector('#newReportForm');
 const newReportEquipment = document.querySelector('#newReportEquipment');
 const newReportError = document.querySelector('#newReportError');
 const closeNewReportBtn = document.querySelector('#closeNewReport');
-let availableEquipments = [];
 
-async function loadEquipmentsForReport() {
-  try {
-    const res = await fetch('/api/v1/equipments?limit=100');
-    if (!res.ok) throw new Error('Falha ao carregar equipamentos.');
-    const body = await res.json();
-    availableEquipments = body.items || [];
-    if (!availableEquipments.length) {
-      newReportEquipment.innerHTML = '<option value="">Nenhum equipamento registado (cadastre em Gerir equipamentos)</option>';
-      return;
-    }
-    newReportEquipment.innerHTML = '<option value="">Selecione o equipamento…</option>' +
-      availableEquipments.map((eq) => {
-        const loc = [eq.floor_name, eq.zone_name].filter(Boolean).join(' · ');
-        return `<option value="${safe(eq.public_token)}">${safe(eq.asset_code)} — ${safe(eq.equipment_type)}${loc ? ' (' + safe(loc) + ')' : ''}</option>`;
-      }).join('');
-  } catch {
-    newReportEquipment.innerHTML = '<option value="">Não foi possível carregar os equipamentos</option>';
+async function populateAnomalyEquipmentSelect() {
+  const list = await fetchAvailableEquipments(true);
+  if (!list.length) {
+    newReportEquipment.innerHTML = '<option value="">Nenhum equipamento registado (cadastre em Gerir equipamentos)</option>';
+    return;
   }
+  newReportEquipment.innerHTML = '<option value="">Selecione o equipamento…</option>' +
+    list.map((eq) => {
+      const loc = [eq.floor_name, eq.zone_name].filter(Boolean).join(' · ');
+      return `<option value="${safe(eq.public_token)}">${safe(eq.asset_code)} — ${safe(eq.equipment_type)}${loc ? ' (' + safe(loc) + ')' : ''}</option>`;
+    }).join('');
 }
 
-if (newReportBtn && newReportDialog) {
-  newReportBtn.onclick = async () => {
+if (actionRegisterAnomalyBtn && newReportDialog) {
+  actionRegisterAnomalyBtn.onclick = async () => {
     newReportError.hidden = true;
     newReportForm.reset();
+    if (data?.manager && newReportForm.elements.reporter_name) {
+      newReportForm.elements.reporter_name.value = data.manager;
+    }
     newReportDialog.showModal();
-    await loadEquipmentsForReport();
+    await populateAnomalyEquipmentSelect();
   };
 }
+
 if (closeNewReportBtn && newReportDialog) {
   closeNewReportBtn.onclick = () => newReportDialog.close();
 }
@@ -367,20 +609,20 @@ if (newReportForm) {
     const saveBtn = document.querySelector('#saveNewReport');
     const fields = new FormData(newReportForm);
     const token = String(fields.get('equipment_token') || '').trim();
-    const requestKind = String(fields.get('request_kind') || 'incident');
-    const severity = String(fields.get('severity') || 'MEDIUM');
+    const severity = String(fields.get('severity') || 'HIGH');
     const title = String(fields.get('title') || '').trim();
     const description = String(fields.get('description') || '').trim();
+    const reporterName = String(fields.get('reporter_name') || '').trim() || data?.manager || 'Gestor de Segurança';
 
     if (!token) {
-      newReportError.textContent = 'Selecione um equipamento para criar o pedido.';
+      newReportError.textContent = 'Selecione o equipamento afetado para criar o registo RS 3.';
       newReportError.hidden = false;
       return;
     }
 
     const eq = availableEquipments.find((item) => item.public_token === token);
     saveBtn.disabled = true;
-    saveBtn.textContent = 'A registar…';
+    saveBtn.textContent = 'A criar RS 3…';
 
     try {
       const response = await fetch(`/api/v1/equipments/public/${encodeURIComponent(token)}/report`, {
@@ -390,12 +632,12 @@ if (newReportForm) {
           title,
           description: description || title,
           severity,
-          reporter_name: data?.manager || 'Gestor de Segurança',
+          reporter_name: reporterName,
         }),
       });
       const result = await response.json();
       if (!response.ok) {
-        throw new Error(result.error?.message || 'Não foi possível criar o pedido.');
+        throw new Error(result.error?.message || 'Não foi possível criar a anomalia RS 3.');
       }
 
       const todayLabel = new Date().toLocaleDateString('pt-PT', { day: '2-digit', month: 'short', year: 'numeric' });
@@ -404,40 +646,192 @@ if (newReportForm) {
         : 'Edifício';
 
       if (data) {
-        if (requestKind === 'maintenance') {
-          data.maintenance.unshift({
-            id: eq?.asset_code || result.record_number,
-            equipment: eq?.equipment_type || title,
-            location: locText,
-            dueDate: todayLabel,
-            daysUntil: 0,
-            description: title,
-          });
-        } else {
-          data.incidents.unshift({
-            id: eq?.asset_code || result.record_number,
-            equipment: eq?.equipment_type || 'Equipamento',
-            location: locText,
-            description: description ? `${title} — ${description}` : title,
-            reportedAt: todayLabel,
-            priority: severity === 'HIGH' || severity === 'CRITICAL' ? 'Urgente' : 'Pendente',
-            reference: result.record_number,
-          });
-        }
+        data.incidents.unshift({
+          id: eq?.asset_code || result.record_number,
+          equipment: eq?.equipment_type || 'Equipamento',
+          location: locText,
+          description: description ? `${title} — ${description}` : title,
+          reportedAt: todayLabel,
+          priority: severity === 'HIGH' || severity === 'CRITICAL' ? 'Urgente' : 'Pendente',
+          reference: result.record_number,
+        });
         renderDashboard();
       }
 
       newReportDialog.close();
       newReportForm.reset();
-      notify(`Pedido registado com protocolo ${result.record_number}.`);
+      notify(`Anomalia RS 3 registada (${result.record_number}) — ticket de manutenção adicionado.`);
     } catch (err) {
-      newReportError.textContent = err.message || 'Erro ao registar o pedido.';
+      newReportError.textContent = err.message || 'Erro ao registar a anomalia RS 3.';
       newReportError.hidden = false;
     } finally {
       saveBtn.disabled = false;
-      saveBtn.textContent = 'Criar pedido';
+      saveBtn.textContent = 'Criar RS 3 e abrir ticket';
     }
   };
 }
 
-getDashboardData().then((result) => { data = result; renderDashboard(); }).catch(() => { dashboard.innerHTML = '<p class="load-error">Não foi possível carregar os dados.</p>'; });
+// --- Botão 2: Finalizar manutenção periódica (RS 5) ---
+const actionPeriodicMaintBtn = document.querySelector('#actionPeriodicMaintBtn');
+if (actionPeriodicMaintBtn) {
+  actionPeriodicMaintBtn.onclick = () => openInterventionForm([], 'periodic');
+}
+
+// --- Botão 3: Registar ocorrência (RS 7) com 1+ equipamentos e descrição individual ---
+const actionRegisterOccurrenceBtn = document.querySelector('#actionRegisterOccurrenceBtn');
+const occurrenceDialog = document.querySelector('#occurrenceDialog');
+const occurrenceForm = document.querySelector('#occurrenceForm');
+const occurrenceError = document.querySelector('#occurrenceError');
+const closeOccurrenceBtn = document.querySelector('#closeOccurrence');
+const addOccurrenceEqBtn = document.querySelector('#addOccurrenceEqBtn');
+const occurrenceEquipmentsList = document.querySelector('#occurrenceEquipmentsList');
+
+function buildEquipmentOptionsHtml(selectedId = '') {
+  if (!availableEquipments.length) {
+    return '<option value="">Nenhum equipamento registado (cadastre em Gerir equipamentos)</option>';
+  }
+  return '<option value="">Selecione o equipamento…</option>' +
+    availableEquipments.map((eq) => {
+      const loc = [eq.floor_name, eq.zone_name].filter(Boolean).join(' · ');
+      const sel = eq.id === selectedId ? ' selected' : '';
+      return `<option value="${safe(eq.id)}"${sel}>${safe(eq.asset_code)} — ${safe(eq.equipment_type)}${loc ? ' (' + safe(loc) + ')' : ''}</option>`;
+    }).join('');
+}
+
+function updateRemoveButtonsVisibility() {
+  if (!occurrenceEquipmentsList) return;
+  const rows = occurrenceEquipmentsList.querySelectorAll('.occurrence-eq-row');
+  rows.forEach((row) => {
+    const removeBtn = row.querySelector('.remove-eq-btn');
+    if (removeBtn) removeBtn.hidden = rows.length <= 1;
+  });
+}
+
+function addOccurrenceEquipmentRow() {
+  if (!occurrenceEquipmentsList) return;
+  const row = document.createElement('div');
+  row.className = 'occurrence-eq-row';
+  row.innerHTML = `
+    <div class="occurrence-eq-row-top">
+      <select class="occ-eq-select" required aria-label="Equipamento relacionado">
+        ${buildEquipmentOptionsHtml()}
+      </select>
+      <button type="button" class="remove-eq-btn" aria-label="Remover equipamento">Remover</button>
+    </div>
+    <textarea
+      class="occ-eq-desc"
+      rows="2"
+      maxlength="2000"
+      required
+      placeholder="Descrição do envolvimento / estado deste equipamento na ocorrência *"
+    ></textarea>
+  `;
+  row.querySelector('.remove-eq-btn').addEventListener('click', () => {
+    row.remove();
+    updateRemoveButtonsVisibility();
+  });
+  occurrenceEquipmentsList.appendChild(row);
+  updateRemoveButtonsVisibility();
+}
+
+function localDateTimeNowValue() {
+  const now = new Date();
+  const pad = (n) => String(n).padStart(2, '0');
+  return `${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())}T${pad(now.getHours())}:${pad(now.getMinutes())}`;
+}
+
+if (actionRegisterOccurrenceBtn && occurrenceDialog) {
+  actionRegisterOccurrenceBtn.onclick = async () => {
+    occurrenceError.hidden = true;
+    occurrenceForm.reset();
+    const dtInput = document.querySelector('#occurrenceDateTime');
+    if (dtInput) dtInput.value = localDateTimeNowValue();
+    if (data?.manager && occurrenceForm.elements.intervener_name) {
+      occurrenceForm.elements.intervener_name.value = data.manager;
+    }
+    occurrenceEquipmentsList.innerHTML = '<p class="empty" style="padding:8px 0;">A carregar equipamentos…</p>';
+    occurrenceDialog.showModal();
+    await fetchAvailableEquipments(true);
+    occurrenceEquipmentsList.innerHTML = '';
+    addOccurrenceEquipmentRow();
+    refreshIcons();
+  };
+}
+
+if (closeOccurrenceBtn && occurrenceDialog) {
+  closeOccurrenceBtn.onclick = () => occurrenceDialog.close();
+}
+
+if (addOccurrenceEqBtn) {
+  addOccurrenceEqBtn.onclick = () => addOccurrenceEquipmentRow();
+}
+
+if (occurrenceForm) {
+  occurrenceForm.onsubmit = async (event) => {
+    event.preventDefault();
+    occurrenceError.hidden = true;
+    const saveBtn = document.querySelector('#saveOccurrence');
+    const fields = new FormData(occurrenceForm);
+
+    const rows = [...occurrenceEquipmentsList.querySelectorAll('.occurrence-eq-row')];
+    const equipmentsPayload = [];
+    for (const row of rows) {
+      const eqId = row.querySelector('.occ-eq-select')?.value?.trim() || '';
+      const eqDesc = row.querySelector('.occ-eq-desc')?.value?.trim() || '';
+      if (!eqId || eqDesc.length < 3) {
+        occurrenceError.textContent = 'Selecione cada equipamento e preencha uma descrição (mínimo 3 caracteres) para cada um.';
+        occurrenceError.hidden = false;
+        return;
+      }
+      equipmentsPayload.push({ equipment_id: eqId, description: eqDesc });
+    }
+
+    if (!equipmentsPayload.length) {
+      occurrenceError.textContent = 'Associe pelo menos um equipamento à ocorrência RS 7.';
+      occurrenceError.hidden = false;
+      return;
+    }
+
+    const dtValue = String(fields.get('occurred_at') || '').trim();
+    const occurredAtIso = dtValue ? new Date(dtValue).toISOString() : null;
+
+    saveBtn.disabled = true;
+    saveBtn.textContent = 'A guardar RS 7…';
+
+    try {
+      const res = await fetch('/api/v1/safety-records/rs7', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          title: String(fields.get('title') || '').trim(),
+          description: String(fields.get('description') || '').trim(),
+          occurred_at: occurredAtIso,
+          location_text: String(fields.get('location_text') || '').trim() || null,
+          intervener_name: String(fields.get('intervener_name') || '').trim() || null,
+          observations: String(fields.get('observations') || '').trim() || null,
+          equipments: equipmentsPayload,
+        }),
+      });
+      const result = await res.json();
+      if (!res.ok) {
+        throw new Error(result.error?.message || 'Não foi possível guardar a ocorrência RS 7.');
+      }
+
+      occurrenceDialog.close();
+      occurrenceForm.reset();
+      notify(`${result.message} (${result.equipments.length} equipamento(s) associado(s)).`);
+    } catch (err) {
+      occurrenceError.textContent = err.message || 'Erro ao registar a ocorrência RS 7.';
+      occurrenceError.hidden = false;
+    } finally {
+      saveBtn.disabled = false;
+      saveBtn.textContent = 'Guardar ocorrência (RS 7)';
+    }
+  };
+}
+
+refreshIcons();
+getDashboardData().then((result) => {
+  data = result;
+  renderDashboard();
+}).catch(() => { dashboard.innerHTML = '<p class="load-error">Não foi possível carregar os dados.</p>'; });

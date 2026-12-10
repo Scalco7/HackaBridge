@@ -1,7 +1,749 @@
-.page{max-width:1120px!important;width:100%!important;padding:48px 28px 72px!important;margin:auto!important}
-.equipment-board{border:1px solid #dfe2e5;background:#fff;border-radius:8px;padding:28px}
-.equipment-section{--status:#c81e1e;--tint:#fef2f2;padding-bottom:30px;margin-bottom:28px;border-bottom:1px solid #e6e8eb}
-.equipment-section.amber{--status:#946000;--tint:#fffbeb}.equipment-section.green{--status:#15803d;--tint:#f0fdf4;margin:0;padding:0;border:0}
-.equipment-heading{display:flex;align-items:center;justify-content:space-between;gap:16px;margin-bottom:18px}.equipment-heading h2{font:600 18px 'Libre Franklin',sans-serif;display:flex;align-items:center;gap:10px;margin:0}.equipment-heading h2 small{font:500 12px Inter;background:#f4f5f7;border-radius:5px;padding:4px 8px;color:#525252}.equipment-heading p{font-size:13px;color:#525252;margin:7px 0 0}.signal{width:9px;height:9px;background:var(--status);border-radius:50%}
-.equipment-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:16px}.equipment-card{border:1px solid #dfe2e5;border-top:3px solid var(--status);border-radius:8px;padding:18px;display:flex;flex-direction:column;min-height:230px}.card-top{display:flex;align-items:center;justify-content:space-between;height:24px;color:var(--status)}.card-top code{font:500 12px 'JetBrains Mono',monospace;color:#525252}.equipment-card h3{font-size:16px;margin:17px 0 7px}.card-location{font-size:13px;color:#525252;margin:0}.card-detail{font-size:14px;line-height:1.55;margin:18px 0;flex:1}.card-bottom{display:flex;align-items:center;justify-content:space-between;gap:8px}.state-label{font-size:11px;font-weight:600;background:var(--tint);color:var(--status);padding:7px;border-radius:5px}.equipment-card button{min-height:36px}.green .equipment-card{min-height:195px;background:#fcfdfc}.form-card{margin:auto}.text-button:focus-visible,button:focus-visible{outline:2px solid #222;outline-offset:3px}
-@media(max-width:950px){.equipment-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}@media(max-width:600px){.page{padding:28px 14px!important}.equipment-board{padding:16px}.equipment-grid{grid-template-columns:1fr}.equipment-heading{align-items:flex-start;flex-direction:column}.equipment-card{min-height:210px}.card-detail,.card-location{font-size:16px}.equipment-heading button,.equipment-card button{min-height:44px}.form-row{grid-template-columns:1fr}.topbar{gap:12px;padding:0 12px}.profile{display:none}}
+/* Layout exclusivo do Dashboard: barra lateral fluida recolhível + conteúdo central + cards compactos expansíveis */
+
+body.dashboard-layout .topbar {
+  position: sticky;
+  top: 0;
+  z-index: 30;
+  padding: 0 22px;
+}
+
+body.dashboard-layout .menu-toggle {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 36px;
+  height: 36px;
+  border-radius: 6px;
+  transition: background-color 0.15s ease;
+}
+
+body.dashboard-layout .menu-toggle:hover {
+  background: #333333;
+}
+
+.btn-with-icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+}
+
+.btn-with-icon svg {
+  flex-shrink: 0;
+}
+
+.dashboard-shell {
+  display: flex;
+  min-height: calc(100vh - 68px);
+  width: 100%;
+  background: #f4f5f7;
+}
+
+/* Barra lateral fixa no desktop com transição fluida entre 244px e 72px */
+body.dashboard-layout .side-menu {
+  position: sticky;
+  top: 68px;
+  left: auto;
+  height: calc(100vh - 68px);
+  width: 244px;
+  flex: 0 0 244px;
+  transform: none;
+  border: 0;
+  border-right: 1px solid #dfe2e5;
+  border-radius: 0;
+  box-shadow: none;
+  background: #ffffff;
+  padding: 14px 10px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  transition: width 0.24s cubic-bezier(0.22, 1, 0.36, 1),
+              flex-basis 0.24s cubic-bezier(0.22, 1, 0.36, 1),
+              padding 0.24s cubic-bezier(0.22, 1, 0.36, 1);
+  z-index: 20;
+  overflow-x: hidden;
+  overflow-y: auto;
+}
+
+body.dashboard-layout .side-menu-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 4px 8px 10px;
+  border-bottom: 1px solid #eceeef;
+  margin-bottom: 4px;
+  min-height: 44px;
+}
+
+body.dashboard-layout .side-menu-title {
+  font: 600 11px "JetBrains Mono", monospace;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  color: #707070;
+  white-space: nowrap;
+  overflow: hidden;
+  transition: opacity 0.16s ease, max-width 0.24s cubic-bezier(0.22, 1, 0.36, 1);
+  max-width: 160px;
+  opacity: 1;
+}
+
+body.dashboard-layout .side-collapse-btn {
+  width: 32px;
+  height: 32px;
+  border-radius: 6px;
+  border: 1px solid #dfe2e5;
+  background: #ffffff;
+  color: #525252;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  flex-shrink: 0;
+  transition: border-color 0.15s ease, color 0.15s ease, background-color 0.15s ease;
+}
+
+body.dashboard-layout .side-collapse-btn:hover {
+  border-color: #222222;
+  color: #222222;
+  background: #f4f5f7;
+}
+
+body.dashboard-layout .side-collapse-btn .icon-expand {
+  display: none;
+}
+
+body.dashboard-layout .side-nav {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+body.dashboard-layout .side-link {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  min-height: 42px;
+  padding: 9px 12px;
+  border-radius: 6px;
+  color: #444444;
+  font: 500 13.5px Inter, sans-serif;
+  white-space: nowrap;
+  overflow: hidden;
+  transition: background-color 0.15s ease, color 0.15s ease, padding 0.24s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+body.dashboard-layout .side-icon {
+  flex-shrink: 0;
+  stroke-width: 1.85;
+}
+
+body.dashboard-layout .side-label {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  max-width: 180px;
+  opacity: 1;
+  transition: opacity 0.16s ease, max-width 0.24s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+body.dashboard-layout .side-link:hover,
+body.dashboard-layout .side-link.active {
+  background: #f4f5f7;
+  color: #222222;
+}
+
+body.dashboard-layout .side-link.active {
+  font-weight: 600;
+  box-shadow: inset 3px 0 0 #222222;
+}
+
+/* Estado reduzido fluido (compacto só com ícones) */
+body.dashboard-layout .dashboard-shell.sidebar-collapsed .side-menu {
+  width: 72px;
+  flex: 0 0 72px;
+  padding: 14px 10px;
+}
+
+body.dashboard-layout .dashboard-shell.sidebar-collapsed .side-menu-header {
+  justify-content: center;
+  padding-inline: 0;
+}
+
+body.dashboard-layout .dashboard-shell.sidebar-collapsed .side-menu-title,
+body.dashboard-layout .dashboard-shell.sidebar-collapsed .side-label {
+  max-width: 0;
+  opacity: 0;
+  pointer-events: none;
+}
+
+body.dashboard-layout .dashboard-shell.sidebar-collapsed .side-link {
+  gap: 0;
+  justify-content: center;
+  padding: 10px 0;
+}
+
+body.dashboard-layout .dashboard-shell.sidebar-collapsed .side-collapse-btn .icon-collapse {
+  display: none;
+}
+
+body.dashboard-layout .dashboard-shell.sidebar-collapsed .side-collapse-btn .icon-expand {
+  display: inline-flex;
+}
+
+/* Área principal centralizada */
+.dashboard-main {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  justify-content: center;
+}
+
+:root body.dashboard-layout .page {
+  max-width: 1060px !important;
+  width: 100% !important;
+  padding: 36px 28px 72px !important;
+  margin: 0 auto !important;
+}
+
+/* Botões compactos de ação da página */
+.page-actions-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+  margin-bottom: 18px;
+}
+
+.page-action-btn {
+  --accent: #222222;
+  appearance: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 40px;
+  padding: 8px 16px;
+  background: #ffffff;
+  border: 1px solid #d5d7d9;
+  border-left: 3px solid var(--accent);
+  border-radius: 6px;
+  color: #222222;
+  font-family: "Inter", sans-serif;
+  font-size: 13.5px;
+  font-weight: 600;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: border-color 0.15s ease, background-color 0.15s ease, box-shadow 0.15s ease;
+}
+
+.page-action-btn.tone-rs3 { --accent: #c81e1e; }
+.page-action-btn.tone-rs5 { --accent: #15803d; }
+.page-action-btn.tone-rs7 { --accent: #d97706; }
+
+.page-action-btn:hover {
+  border-color: var(--accent);
+  background: #fcfcfd;
+  box-shadow: 0 3px 10px rgba(0, 0, 0, 0.05);
+}
+
+/* Estilos para modais RS 3, RS 7 e seletor de equipamentos no RS 5 */
+#occurrenceDialog {
+  border: 1px solid #dfe2e5;
+  border-radius: 8px;
+  width: min(740px, calc(100% - 24px));
+  max-height: 90vh;
+  padding: 28px;
+  color: #222222;
+}
+
+#occurrenceDialog::backdrop {
+  background: #0007;
+}
+
+#occurrenceForm {
+  display: grid;
+  gap: 16px;
+}
+
+#occurrenceForm p {
+  margin: 0;
+  font-size: 14px;
+  line-height: 1.55;
+  color: #525252;
+}
+
+#occurrenceForm label {
+  display: grid;
+  gap: 6px;
+  font-size: 13.5px;
+  font-weight: 600;
+  color: #222222;
+}
+
+#occurrenceForm input,
+#occurrenceForm textarea,
+#occurrenceForm select {
+  border: 1px solid #a8a8a8;
+  border-radius: 6px;
+  padding: 9px 11px;
+  font: 400 14px Inter, sans-serif;
+  width: 100%;
+  background: #ffffff;
+  color: #222222;
+}
+
+.dialog-eyebrow {
+  display: block;
+  font-family: "JetBrains Mono", monospace;
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  color: #525252;
+  margin-bottom: 4px;
+}
+
+.occurrence-equipments-block {
+  border: 1px solid #dfe2e5;
+  border-radius: 8px;
+  padding: 16px;
+  background: #f8f9fa;
+  display: grid;
+  gap: 12px;
+}
+
+.occurrence-equipments-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+
+.occurrence-equipments-header strong {
+  display: block;
+  font-size: 14px;
+  color: #222222;
+}
+
+.occurrence-equipments-header small {
+  display: block;
+  font-size: 12px;
+  color: #525252;
+  margin-top: 2px;
+}
+
+.occurrence-equipments-list {
+  display: grid;
+  gap: 10px;
+}
+
+.occurrence-eq-row {
+  background: #ffffff;
+  border: 1px solid #d5d7d9;
+  border-radius: 6px;
+  padding: 12px;
+  display: grid;
+  gap: 10px;
+}
+
+.occurrence-eq-row-top {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.occurrence-eq-row-top select {
+  flex: 1;
+}
+
+.remove-eq-btn {
+  min-height: 36px;
+  padding: 6px 10px;
+  border: 1px solid #d5d7d9;
+  border-radius: 6px;
+  background: #ffffff;
+  color: #525252;
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+  flex-shrink: 0;
+}
+
+.remove-eq-btn:hover {
+  border-color: #c81e1e;
+  color: #c81e1e;
+  background: #fef2f2;
+}
+
+/* Seletor de equipamentos dentro do formulário RS 5 de manutenção periódica */
+.periodic-picker-box {
+  border: 1px solid #dfe2e5;
+  border-radius: 8px;
+  padding: 14px 16px;
+  background: #f8f9fa;
+  margin-bottom: 18px;
+  display: grid;
+  gap: 10px;
+}
+
+.periodic-picker-box strong {
+  font-size: 13.5px;
+  color: #222222;
+}
+
+.periodic-picker-box small {
+  font-size: 12px;
+  color: #525252;
+}
+
+.periodic-eq-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
+  gap: 8px;
+  max-height: 220px;
+  overflow-y: auto;
+  padding-right: 4px;
+}
+
+.periodic-eq-option {
+  display: flex !important;
+  flex-direction: row !important;
+  align-items: flex-start;
+  gap: 8px;
+  background: #ffffff;
+  border: 1px solid #d5d7d9;
+  border-radius: 6px;
+  padding: 8px 10px;
+  cursor: pointer;
+  font-weight: 500 !important;
+  font-size: 12.5px !important;
+}
+
+.periodic-eq-option:hover {
+  border-color: #222222;
+}
+
+.periodic-eq-option input[type="checkbox"] {
+  width: 16px !important;
+  height: 16px;
+  margin-top: 2px;
+  accent-color: #222222;
+  flex-shrink: 0;
+}
+
+.periodic-eq-option span {
+  display: block;
+  line-height: 1.35;
+}
+
+.periodic-eq-option code {
+  font-family: "JetBrains Mono", monospace;
+  font-size: 11px;
+  font-weight: 600;
+  color: #222222;
+}
+
+@media (max-width: 900px) {
+  .quick-actions-grid {
+    grid-template-columns: 1fr;
+  }
+}
+
+.equipment-board {
+  border: 1px solid #e2e4e8;
+  background: #ffffff;
+  border-radius: 8px;
+  padding: 20px;
+}
+
+.equipment-section {
+  --status: #c81e1e;
+  --tint: #fef2f2;
+  padding-bottom: 24px;
+  margin-bottom: 24px;
+  border-bottom: 1px solid #e6e8eb;
+}
+
+.equipment-section.amber {
+  --status: #d97706;
+  --tint: #fffbeb;
+}
+
+.equipment-section.green {
+  --status: #15803d;
+  --tint: #f0fdf4;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.equipment-heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  margin-bottom: 14px;
+}
+
+.equipment-heading h2 {
+  font: 600 17px "Libre Franklin", sans-serif;
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  margin: 0;
+}
+
+.section-status-icon {
+  color: var(--status);
+  flex-shrink: 0;
+}
+
+.equipment-heading h2 small {
+  font: 600 11px "JetBrains Mono", monospace;
+  background: #f4f5f7;
+  border-radius: 5px;
+  padding: 3px 7px;
+  color: #525252;
+}
+
+.equipment-heading p {
+  font-size: 13px;
+  color: #525252;
+  margin: 5px 0 0;
+}
+
+/* Grelha compacta com cards expansíveis fluidos */
+.equipment-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(235px, 1fr));
+  gap: 10px;
+  align-items: start;
+}
+
+.equipment-card {
+  border: 1px solid #dfe2e5;
+  border-left: 3px solid var(--status);
+  border-radius: 7px;
+  padding: 11px 13px;
+  background: #ffffff;
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  cursor: pointer;
+  transition: border-color 0.16s ease, box-shadow 0.2s ease, background-color 0.16s ease;
+}
+
+.equipment-card:hover {
+  border-color: #a8a8a8;
+  border-left-color: var(--status);
+  background: #fcfcfd;
+}
+
+.equipment-card.expanded {
+  border-color: #222222;
+  border-left-color: var(--status);
+  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.07);
+  background: #ffffff;
+}
+
+.green .equipment-card {
+  background: #fcfdfc;
+}
+
+.card-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.card-top-left {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  min-width: 0;
+}
+
+.card-top code {
+  font: 600 11px "JetBrains Mono", monospace;
+  color: #222222;
+  background: #f4f5f7;
+  padding: 2px 6px;
+  border-radius: 4px;
+}
+
+.card-chevron {
+  color: #707070;
+  transition: transform 0.22s cubic-bezier(0.22, 1, 0.36, 1), color 0.15s ease;
+  flex-shrink: 0;
+}
+
+.equipment-card.expanded .card-chevron {
+  transform: rotate(180deg);
+  color: #222222;
+}
+
+.equipment-card h3 {
+  font-size: 14px;
+  font-weight: 600;
+  margin: 0;
+  color: #222222;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.equipment-card.expanded h3 {
+  white-space: normal;
+}
+
+.card-compact-meta {
+  font-size: 12px;
+  color: #525252;
+  margin: 0;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+/* Animação fluida de expansão/recolhimento (CSS Grid 0fr -> 1fr) */
+.card-expand-wrap {
+  display: grid;
+  grid-template-rows: 0fr;
+  opacity: 0;
+  transition: grid-template-rows 0.22s cubic-bezier(0.22, 1, 0.36, 1),
+              opacity 0.18s ease,
+              margin-top 0.22s ease;
+  margin-top: 0;
+}
+
+.equipment-card.expanded .card-expand-wrap {
+  grid-template-rows: 1fr;
+  opacity: 1;
+  margin-top: 6px;
+}
+
+.card-expand-inner {
+  overflow: hidden;
+}
+
+.card-expand-body {
+  padding-top: 10px;
+  border-top: 1px solid #eceeef;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.card-location {
+  font-size: 12px;
+  color: #525252;
+  margin: 0;
+}
+
+.card-detail {
+  font-size: 13px;
+  line-height: 1.5;
+  color: #222222;
+  margin: 0;
+}
+
+.card-bottom {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.state-label {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font-family: "JetBrains Mono", monospace;
+  font-size: 10.5px;
+  font-weight: 600;
+  background: var(--tint);
+  color: var(--status);
+  padding: 4px 8px;
+  border-radius: 4px;
+}
+
+.equipment-card button.text-button {
+  min-height: 32px;
+  padding: 5px 10px;
+}
+
+.form-card {
+  margin: auto;
+}
+
+.text-button:focus-visible,
+button:focus-visible {
+  outline: 2px solid #222222;
+  outline-offset: 2px;
+}
+
+.side-backdrop {
+  position: fixed;
+  inset: 0;
+  background: rgba(34, 34, 34, 0.45);
+  z-index: 24;
+}
+
+/* Responsivo (mobile/tablet: barra lateral vira drawer deslizante) */
+@media (max-width: 820px) {
+  body.dashboard-layout .side-menu {
+    position: fixed;
+    top: 60px;
+    left: 0;
+    height: calc(100vh - 60px);
+    width: 248px !important;
+    flex: none !important;
+    transform: translateX(-105%);
+    box-shadow: 4px 0 24px rgba(0, 0, 0, 0.18);
+    transition: transform 0.24s cubic-bezier(0.22, 1, 0.36, 1);
+    z-index: 25;
+  }
+
+  body.dashboard-layout .side-menu.open {
+    transform: translateX(0);
+  }
+
+  body.dashboard-layout .side-collapse-btn {
+    display: none;
+  }
+
+  body.dashboard-layout .dashboard-shell.sidebar-collapsed .side-menu-title,
+  body.dashboard-layout .dashboard-shell.sidebar-collapsed .side-label {
+    max-width: 180px;
+    opacity: 1;
+    pointer-events: auto;
+  }
+
+  body.dashboard-layout .dashboard-shell.sidebar-collapsed .side-link {
+    gap: 12px;
+    justify-content: flex-start;
+    padding: 9px 12px;
+  }
+
+  :root body.dashboard-layout .page {
+    padding: 24px 14px 56px !important;
+  }
+
+  .equipment-board {
+    padding: 16px;
+  }
+
+  .equipment-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .equipment-heading {
+    align-items: flex-start;
+    flex-direction: column;
+  }
+
+  .profile {
+    display: none;
+  }
+}

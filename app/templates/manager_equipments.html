@@ -1,105 +1,12 @@
-<!DOCTYPE html>
-<html lang="pt-PT">
-<head>
-  <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Gestão de Equipamentos — SOTER</title>
-  <link rel="icon" type="image/x-icon" href="/static/images/brand/logo.ico" />
-  <link rel="preconnect" href="https://fonts.googleapis.com" />
-  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link
-    href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500&family=Libre+Franklin:wght@600;700;800&display=swap"
-    rel="stylesheet"
-  />
-  <link rel="stylesheet" href="/static/css/design-tokens.css" />
-  <link rel="stylesheet" href="/static/css/layout.css" />
-  <link rel="stylesheet" href="/static/css/alerts-bell.css" />
+{% extends "base_app.html" %}
+
+{% block meta_description %}Gestão de inventário de equipamentos de segurança contra incêndio — registo, edição e etiquetas QR Code.{% endblock %}
+{% block title %}Gestão de Equipamentos — SOTER{% endblock %}
+{% block topbar_section_label %}INVENTÁRIO SCIE{% endblock %}
+
+{% block head_extra %}
   <style>
-    :root { --page-max-width: 1120px; }
-    * { box-sizing: border-box; }
-    body {
-      margin: 0;
-      font-family: var(--font-sans);
-      font-size: 15px;
-      color: var(--text-primary);
-      background: var(--surface-subtle);
-      min-height: 100vh;
-    }
-
-    /* Container */
-    .page {
-      max-width: 1120px;
-      margin: 0 auto;
-      padding: 24px 24px 64px;
-    }
-    .page-header {
-      display: flex;
-      flex-wrap: wrap;
-      align-items: flex-end;
-      justify-content: space-between;
-      gap: 16px;
-      margin-bottom: 24px;
-    }
-    .eyebrow {
-      font-family: var(--font-mono);
-      font-size: 12px;
-      text-transform: uppercase;
-      letter-spacing: 0.06em;
-      color: var(--text-secondary);
-      margin: 0 0 6px;
-    }
-    h1 {
-      margin: 0;
-      font-family: var(--font-display);
-      font-size: 28px;
-      font-weight: 700;
-      line-height: 1.2;
-    }
-    .subtitle {
-      margin: 6px 0 0;
-      color: var(--text-secondary);
-      font-size: 14px;
-    }
-
-    /* Botões */
-    .btn-primary {
-      min-height: 44px;
-      background: var(--brand-primary);
-      color: #ffffff;
-      border: none;
-      border-radius: var(--radius-control);
-      padding: 10px 18px;
-      font-family: var(--font-sans);
-      font-size: 14px;
-      font-weight: 600;
-      cursor: pointer;
-    }
-    .btn-primary:hover { background: var(--brand-primary-hover); }
-    .btn-primary:disabled { opacity: 0.6; cursor: not-allowed; }
-    .btn-secondary {
-      min-height: 36px;
-      background: var(--surface-base);
-      color: var(--text-primary);
-      border: 1px solid var(--border-technical);
-      border-radius: var(--radius-control);
-      padding: 7px 12px;
-      font-family: var(--font-sans);
-      font-size: 13px;
-      font-weight: 500;
-      cursor: pointer;
-      text-decoration: none;
-      display: inline-flex;
-      align-items: center;
-      gap: 6px;
-    }
-    .btn-secondary:hover { border-color: var(--brand-primary); background: var(--surface-subtle); }
-
     /* Filtros */
-    .card {
-      background: var(--surface-base);
-      border: 1px solid var(--border-light);
-      border-radius: var(--radius-card);
-    }
     .filters {
       padding: 16px 20px;
       border-bottom: 1px solid var(--border-light);
@@ -132,11 +39,11 @@
       letter-spacing: 0.04em;
       color: var(--text-secondary);
       background: var(--surface-subtle);
-      padding: 12px 16px;
+      padding: 12px 20px;
       border-bottom: 1px solid var(--border-light);
     }
     td {
-      padding: 14px 16px;
+      padding: 14px 20px;
       border-bottom: 1px solid var(--border-light);
       vertical-align: middle;
       font-size: 14px;
@@ -169,6 +76,11 @@
       gap: 8px;
       justify-content: flex-end;
       white-space: nowrap;
+    }
+    .row-actions .btn-secondary {
+      min-height: 34px;
+      padding: 6px 11px;
+      font-size: 13px;
     }
     .empty-row {
       text-align: center;
@@ -283,23 +195,6 @@
       border-top: 1px solid var(--border-light);
     }
 
-    .toast {
-      position: fixed;
-      right: 24px;
-      bottom: 24px;
-      background: var(--brand-primary);
-      color: #ffffff;
-      padding: 12px 16px;
-      border-radius: var(--radius-control);
-      font-size: 13px;
-      opacity: 0;
-      transform: translateY(10px);
-      transition: 0.2s;
-      pointer-events: none;
-      z-index: 60;
-    }
-    .toast.show { opacity: 1; transform: translateY(0); }
-
     /* Modal de Etiqueta QR Code */
     .qr-modal {
       max-width: 440px;
@@ -370,69 +265,60 @@
       .form-grid, .advanced-grid { grid-template-columns: 1fr; }
     }
   </style>
-</head>
-<body>
-  <header class="modellame-topbar">
-    <div class="modellame-topbar-inner">
-      <a class="modellame-brand" href="/" aria-label="MODELLAME">
-        <img src="/static/images/brand/logo-big.png" alt="MODELLAME" />
-      </a>
-      <div id="alertsBellMount"></div>
+{% endblock %}
+
+{% block content %}
+  <div class="page-header">
+    <div>
+      <p class="eyebrow">GESTÃO DE INVENTÁRIO · GESTOR DE SEGURANÇA</p>
+      <h1>Equipamentos do Edifício</h1>
+      <p class="subtitle">Registe novos equipamentos ou atualize localização, estado e identificadores.</p>
     </div>
-  </header>
+    <button type="button" class="btn-primary" id="newEquipmentBtn">
+      <i data-lucide="plus" width="17" height="17"></i>
+      <span>Registar equipamento</span>
+    </button>
+  </div>
 
-  <main class="page">
-    <div class="page-back-bar">
-      <a href="/" class="page-back-link">
-        <svg width="16" height="16" viewBox="0 0 20 20" fill="none" aria-hidden="true">
-          <path d="M12.5 5L7.5 10L12.5 15" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" />
-        </svg>
-        <span>Voltar ao dashboard</span>
-      </a>
+  <section class="card">
+    <div class="filters">
+      <input id="searchInput" type="search" placeholder="Pesquisar por código (ex.: EXT-101), tipo ou série..." />
+      <select id="filterFloor"><option value="">Todos os pisos</option></select>
+      <select id="filterZone"><option value="">Todos os setores</option></select>
+      <select id="filterStatus">
+        <option value="">Todos os estados</option>
+        <option value="OK">Em dia</option>
+        <option value="WARNING">Manutenção próxima</option>
+        <option value="CRITICAL">Atenção crítica</option>
+        <option value="INACTIVE">Inativo</option>
+      </select>
     </div>
-    <div class="page-header">
-      <div>
-        <p class="eyebrow">GESTÃO DE INVENTÁRIO · GESTOR DE SEGURANÇA</p>
-        <h1>Equipamentos do Edifício</h1>
-        <p class="subtitle">Registe novos equipamentos ou atualize localização, estado e identificadores.</p>
-      </div>
-      <button type="button" class="btn-primary" id="newEquipmentBtn">+ Registar equipamento</button>
+
+    <div class="table-wrap">
+      <table>
+        <thead>
+          <tr>
+            <th>Código</th>
+            <th>Equipamento</th>
+            <th>Localização</th>
+            <th>Estado</th>
+            <th>Próx. Manutenção</th>
+            <th style="text-align: right;">Ações</th>
+          </tr>
+        </thead>
+        <tbody id="equipmentTableBody" aria-busy="true">
+          <tr aria-hidden="true"><td><span class="skel" style="width:74px;height:14px;"></span></td><td><span class="skel" style="width:140px;height:14px;"></span><span class="skel" style="width:96px;height:10px;margin-top:6px;"></span></td><td><span class="skel" style="width:120px;height:13px;"></span></td><td><span class="skel skel-badge" style="width:82px;"></span></td><td><span class="skel" style="width:80px;height:13px;"></span></td><td><div class="row-actions"><span class="skel skel-btn" style="width:68px;"></span><span class="skel skel-btn" style="width:58px;"></span></div></td></tr>
+          <tr aria-hidden="true"><td><span class="skel" style="width:70px;height:14px;"></span></td><td><span class="skel" style="width:155px;height:14px;"></span><span class="skel" style="width:88px;height:10px;margin-top:6px;"></span></td><td><span class="skel" style="width:110px;height:13px;"></span></td><td><span class="skel skel-badge" style="width:82px;"></span></td><td><span class="skel" style="width:80px;height:13px;"></span></td><td><div class="row-actions"><span class="skel skel-btn" style="width:68px;"></span><span class="skel skel-btn" style="width:58px;"></span></div></td></tr>
+          <tr aria-hidden="true"><td><span class="skel" style="width:78px;height:14px;"></span></td><td><span class="skel" style="width:132px;height:14px;"></span><span class="skel" style="width:104px;height:10px;margin-top:6px;"></span></td><td><span class="skel" style="width:130px;height:13px;"></span></td><td><span class="skel skel-badge" style="width:82px;"></span></td><td><span class="skel" style="width:80px;height:13px;"></span></td><td><div class="row-actions"><span class="skel skel-btn" style="width:68px;"></span><span class="skel skel-btn" style="width:58px;"></span></div></td></tr>
+          <tr aria-hidden="true"><td><span class="skel" style="width:68px;height:14px;"></span></td><td><span class="skel" style="width:148px;height:14px;"></span><span class="skel" style="width:92px;height:10px;margin-top:6px;"></span></td><td><span class="skel" style="width:116px;height:13px;"></span></td><td><span class="skel skel-badge" style="width:82px;"></span></td><td><span class="skel" style="width:80px;height:13px;"></span></td><td><div class="row-actions"><span class="skel skel-btn" style="width:68px;"></span><span class="skel skel-btn" style="width:58px;"></span></div></td></tr>
+          <tr aria-hidden="true"><td><span class="skel" style="width:72px;height:14px;"></span></td><td><span class="skel" style="width:136px;height:14px;"></span><span class="skel" style="width:100px;height:10px;margin-top:6px;"></span></td><td><span class="skel" style="width:124px;height:13px;"></span></td><td><span class="skel skel-badge" style="width:82px;"></span></td><td><span class="skel" style="width:80px;height:13px;"></span></td><td><div class="row-actions"><span class="skel skel-btn" style="width:68px;"></span><span class="skel skel-btn" style="width:58px;"></span></div></td></tr>
+        </tbody>
+      </table>
     </div>
+  </section>
+{% endblock %}
 
-    <section class="card">
-      <div class="filters">
-        <input id="searchInput" type="search" placeholder="Pesquisar por código (ex.: EXT-101), tipo ou série..." />
-        <select id="filterFloor"><option value="">Todos os pisos</option></select>
-        <select id="filterZone"><option value="">Todos os setores</option></select>
-        <select id="filterStatus">
-          <option value="">Todos os estados</option>
-          <option value="OK">Em dia</option>
-          <option value="WARNING">Manutenção próxima</option>
-          <option value="CRITICAL">Atenção crítica</option>
-          <option value="INACTIVE">Inativo</option>
-        </select>
-      </div>
-
-      <div class="table-wrap">
-        <table>
-          <thead>
-            <tr>
-              <th>Código</th>
-              <th>Equipamento</th>
-              <th>Localização</th>
-              <th>Estado</th>
-              <th>Próx. Manutenção</th>
-              <th style="text-align: right;">Ações</th>
-            </tr>
-          </thead>
-          <tbody id="equipmentTableBody">
-            <tr><td colspan="6" class="empty-row">A carregar equipamentos...</td></tr>
-          </tbody>
-        </table>
-      </div>
-    </section>
-  </main>
-
+{% block modals %}
   <!-- Modal Registo / Alteração -->
   <div class="modal-backdrop" id="equipmentModal" role="dialog" aria-modal="true" aria-labelledby="modalTitle">
     <div class="modal">
@@ -593,9 +479,9 @@
       </div>
     </div>
   </div>
+{% endblock %}
 
-  <div class="toast" id="toast" role="status" aria-live="polite"></div>
-
+{% block scripts %}
   <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
   <script>
     const STATUS_LABELS = {
@@ -612,7 +498,6 @@
     const modal = document.getElementById("equipmentModal");
     const form = document.getElementById("equipmentForm");
     const formError = document.getElementById("formError");
-    const toast = document.getElementById("toast");
 
     const buildingSelect = document.getElementById("buildingSelect");
     const systemSelect = document.getElementById("systemSelect");
@@ -621,9 +506,9 @@
     const parentSelect = document.getElementById("parentSelect");
 
     function showToast(msg) {
-      toast.textContent = msg;
-      toast.classList.add("show");
-      setTimeout(() => toast.classList.remove("show"), 2600);
+      if (typeof window.soterNotify === "function") {
+        window.soterNotify(msg, 2600);
+      }
     }
 
     function escapeHtml(val) {
@@ -643,7 +528,11 @@
       if (!res.ok) throw new Error("Erro ao carregar opções.");
       optionsData = await res.json();
 
-      // Preencher filtros globais
+      if (optionsData.buildings && optionsData.buildings.length) {
+        const bNameEl = document.getElementById("buildingName");
+        if (bNameEl) bNameEl.textContent = optionsData.buildings[0].name;
+      }
+
       const filterFloor = document.getElementById("filterFloor");
       const filterZone = document.getElementById("filterZone");
       filterFloor.innerHTML = '<option value="">Todos os pisos</option>' +
@@ -696,6 +585,7 @@
       if (statusVal) params.set("status_filter", statusVal);
 
       const res = await fetch(`/api/v1/equipments?${params.toString()}`);
+      tableBody.removeAttribute("aria-busy");
       if (!res.ok) {
         tableBody.innerHTML = '<tr><td colspan="6" class="empty-row">Não foi possível carregar os equipamentos.</td></tr>';
         return;
@@ -995,6 +885,4 @@
       }
     })();
   </script>
-  <script src="/static/js/alerts-bell.js"></script>
-</body>
-</html>
+{% endblock %}

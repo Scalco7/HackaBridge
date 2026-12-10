@@ -3,8 +3,9 @@
 from datetime import datetime
 from pathlib import Path
 
-from fastapi import APIRouter, Depends
-from fastapi.responses import FileResponse
+from fastapi import APIRouter, Depends, Request
+from fastapi.responses import FileResponse, HTMLResponse
+from fastapi.templating import Jinja2Templates
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
@@ -13,12 +14,47 @@ from app.modules.organizations.models import Building, ExternalCompany, Floor, Z
 from app.modules.safety_records.models import RSGroup, SafetyRecord
 
 router = APIRouter(prefix="/dashboard", tags=["Dashboard"])
+page_router = APIRouter(tags=["App Pages"])
 STATIC = Path(__file__).resolve().parents[2] / "static"
+TEMPLATES_DIR = Path(__file__).resolve().parents[2] / "templates"
+templates = Jinja2Templates(directory=str(TEMPLATES_DIR))
 
 
-@router.get("/", include_in_schema=False)
-def dashboard_page() -> FileResponse:
-    return FileResponse(STATIC / "dashboard/index.html")
+@page_router.get("/", response_class=HTMLResponse, summary="Visão geral — Dashboard principal")
+@page_router.get("/dashboard", response_class=HTMLResponse, include_in_schema=False)
+def root_dashboard_page(request: Request) -> HTMLResponse:
+    return templates.TemplateResponse(
+        request=request,
+        name="dashboard.html",
+        context={"active_nav": "dashboard"},
+    )
+
+
+@page_router.get("/historico", response_class=HTMLResponse, summary="Histórico de avarias e manutenções (RS 1–RS 10)")
+def history_page(request: Request) -> HTMLResponse:
+    return templates.TemplateResponse(
+        request=request,
+        name="history.html",
+        context={"active_nav": "historico"},
+    )
+
+
+@page_router.get("/documentos", response_class=HTMLResponse, summary="Arquivo documental SCIE")
+def documents_page(request: Request) -> HTMLResponse:
+    return templates.TemplateResponse(
+        request=request,
+        name="documents.html",
+        context={"active_nav": "documentos"},
+    )
+
+
+@router.get("/", response_class=HTMLResponse, include_in_schema=False)
+def dashboard_page(request: Request) -> HTMLResponse:
+    return templates.TemplateResponse(
+        request=request,
+        name="dashboard.html",
+        context={"active_nav": "dashboard"},
+    )
 
 
 @router.get("/styles.css", include_in_schema=False)

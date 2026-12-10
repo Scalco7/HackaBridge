@@ -76,3 +76,63 @@
     height: 38px;
   }
 }
+
+/* Skeleton loading reutilizável para cards e listas grandes — SOTER */
+.skel {
+  display: block;
+  border-radius: 4px;
+  background: linear-gradient(90deg, #eceeef 25%, #f5f6f7 50%, #eceeef 75%);
+  background-size: 200% 100%;
+  animation: soter-skel-shimmer 1.25s ease-in-out infinite;
+}
+
+.skel-inline {
+  display: inline-block;
+  vertical-align: middle;
+}
+
+.skel-title { height: 18px; width: 42%; border-radius: 5px; }
+.skel-subtitle { height: 12px; width: 64%; margin-top: 8px; }
+.skel-line { height: 12px; width: 100%; }
+.skel-line-sm { height: 11px; width: 55%; }
+.skel-badge { height: 22px; width: 78px; border-radius: 4px; flex-shrink: 0; }
+.skel-pill { height: 26px; width: 54px; border-radius: 6px; flex-shrink: 0; }
+.skel-btn { height: 32px; width: 120px; border-radius: 6px; flex-shrink: 0; }
+
+.skel-card {
+  background: var(--surface-base, #ffffff);
+  border: 1px solid var(--border-light, #e1e3e5);
+  border-radius: var(--radius-card, 8px);
+  padding: 16px;
+  display: grid;
+  gap: 10px;
+}
+
+.skel-row-flex {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.summary-strip.is-loading .summary-card strong {
+  color: transparent;
+  min-width: 28px;
+  height: 20px;
+  border-radius: 4px;
+  background: linear-gradient(90deg, #eceeef 25%, #f5f6f7 50%, #eceeef 75%);
+  background-size: 200% 100%;
+  animation: soter-skel-shimmer 1.25s ease-in-out infinite;
+}
+
+@keyframes soter-skel-shimmer {
+  0% { background-position: 200% 0; }
+  100% { background-position: -200% 0; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .skel,
+  .summary-strip.is-loading .summary-card strong {
+    animation: none !important;
+  }
+}

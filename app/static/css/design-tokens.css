@@ -27,4 +27,15 @@
   /* Geometria técnica */
   --radius-control: 6px;
   --radius-card: 8px;
+
+  /* Ritmo de espaçamento unificado entre páginas */
+  --page-max-width: 1200px;
+  --page-pad-top: 32px;
+  --page-pad-x: 32px;
+  --page-pad-bottom: 64px;
+  --page-pad-top-mobile: 24px;
+  --page-pad-x-mobile: 16px;
+  --page-pad-bottom-mobile: 56px;
+  --card-pad-y: 16px;
+  --card-pad-x: 20px;
 }

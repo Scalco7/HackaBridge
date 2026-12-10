@@ -17,9 +17,11 @@ const extractionStatus = document.querySelector('#extractionStatus');
 const retryExtraction = document.querySelector('#retryExtraction');
 const suggestionFields = ['title', 'document_type', 'issued_at', 'issuer', 'reference', 'equipment_codes', 'summary'];
 
-documentForm.addEventListener('input', event => {
-  if (suggestionFields.includes(event.target.name)) editedFields.add(event.target.name);
-});
+if (documentForm) {
+  documentForm.addEventListener('input', event => {
+    if (suggestionFields.includes(event.target.name)) editedFields.add(event.target.name);
+  });
+}
 
 function cancelExtraction() {
   extractionVersion += 1;
@@ -84,32 +86,34 @@ async function extractSelectedDocument() {
   }
 }
 
-documentForm.elements.file.addEventListener('change', () => {
-  // Ao trocar o ficheiro, não reutiliza sugestões automáticas do documento anterior.
-  for (const [name, value] of automaticValues) {
-    const field = documentForm.elements.namedItem(name);
-    if (!editedFields.has(name) && field.value === value) {
-      field.value = name === 'document_type' ? 'OTHER' : '';
+if (documentForm && documentDialog) {
+  documentForm.elements.file.addEventListener('change', () => {
+    // Ao trocar o ficheiro, não reutiliza sugestões automáticas do documento anterior.
+    for (const [name, value] of automaticValues) {
+      const field = documentForm.elements.namedItem(name);
+      if (!editedFields.has(name) && field.value === value) {
+        field.value = name === 'document_type' ? 'OTHER' : '';
+      }
     }
-  }
-  automaticValues.clear();
-  extractSelectedDocument();
-});
-retryExtraction.onclick = extractSelectedDocument;
-documentForm.addEventListener('reset', () => {
-  cancelExtraction();
-  editedFields.clear();
-  automaticValues.clear();
-  retryExtraction.hidden = true;
-  extractionStatus.textContent = 'Selecione um documento para preencher automaticamente.';
-});
-documentDialog.addEventListener('close', () => {
-  cancelExtraction();
-  if (documentForm.elements.file.files.length) {
-    extractionStatus.textContent = 'Pode continuar a editar ou repetir a extração.';
-    retryExtraction.hidden = false;
-  }
-});
+    automaticValues.clear();
+    extractSelectedDocument();
+  });
+  if (retryExtraction) retryExtraction.onclick = extractSelectedDocument;
+  documentForm.addEventListener('reset', () => {
+    cancelExtraction();
+    editedFields.clear();
+    automaticValues.clear();
+    if (retryExtraction) retryExtraction.hidden = true;
+    if (extractionStatus) extractionStatus.textContent = 'Selecione um documento para preencher automaticamente.';
+  });
+  documentDialog.addEventListener('close', () => {
+    cancelExtraction();
+    if (documentForm.elements.file.files.length) {
+      if (extractionStatus) extractionStatus.textContent = 'Pode continuar a editar ou repetir a extração.';
+      if (retryExtraction) retryExtraction.hidden = false;
+    }
+  });
+}
 
 async function fetchReportJson(url, label, timeoutMs = 20000) {
   const controller = new AbortController();
@@ -141,13 +145,14 @@ async function showDocuments() {
   dashboard.hidden = true;
   resolution.hidden = false;
   resolution.dataset.view = 'documents';
-  document.querySelector('#sideMenu').classList.remove('open');
+  if (typeof setActiveNav === 'function') setActiveNav('#documentsButton');
+  if (typeof closeMobileSidebar === 'function') closeMobileSidebar();
+  else document.querySelector('#sideMenu').classList.remove('open');
   resolution.innerHTML = '<p role="status" data-doc-loading>A carregar documentos…</p>';
   try {
     const documents = await fetchDocuments();
     if (requestId !== documentViewRequest || resolution.hidden || !resolution.querySelector('[data-doc-loading]')) return;
-    resolution.innerHTML = `<button type="button" class="back-link" id="backFromDocuments">← Voltar ao dashboard</button><div class="document-list-heading" style="display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;"><div><h2>Arquivo documental</h2><p>${documents.length} documento(s) · Originais conservados por, no mínimo, 10 anos.</p></div><button type="button" class="button" id="addDocumentInline">+ Adicionar documento</button></div><div class="document-list">${documents.map(doc => `<article class="document-card"><h3>${safe(doc.title)}</h3><p class="document-meta">${safe(documentTypes[doc.document_type] || doc.document_type)} · ${safe(doc.issuer)} · Emissão: ${displayDate(doc.issued_at)}</p><p class="document-meta">${safe(doc.reference || 'Sem referência')} · ${safe(doc.equipment_codes.join(', ') || 'Documento geral do edifício')}</p><p>${safe(doc.summary)}</p><p class="document-meta">Recebido: ${displayDate(doc.created_at)} · Conservar pelo menos até ${displayDate(doc.retain_until)}</p><a href="/api/v1/documents/${encodeURIComponent(doc.id)}/download">Descarregar original · ${safe(doc.file_name)}</a><details><summary>Integridade do original</summary><p><code>SHA-256: ${safe(doc.sha256_hash)}</code></p></details></article>`).join('') || '<p class="empty">Ainda não há documentos. Utilize “+ Adicionar documento” para guardar o primeiro.</p>'}</div>`;
-    document.querySelector('#backFromDocuments').onclick = closeResolution;
+    resolution.innerHTML = `<div class="document-list-heading" style="display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;"><div><h2>Arquivo documental</h2><p>${documents.length} documento(s) · Originais conservados por, no mínimo, 10 anos.</p></div><button type="button" class="button" id="addDocumentInline">+ Adicionar documento</button></div><div class="document-list">${documents.map(doc => `<article class="document-card"><h3>${safe(doc.title)}</h3><p class="document-meta">${safe(documentTypes[doc.document_type] || doc.document_type)} · ${safe(doc.issuer)} · Emissão: ${displayDate(doc.issued_at)}</p><p class="document-meta">${safe(doc.reference || 'Sem referência')} · ${safe(doc.equipment_codes.join(', ') || 'Documento geral do edifício')}</p><p>${safe(doc.summary)}</p><p class="document-meta">Recebido: ${displayDate(doc.created_at)} · Conservar pelo menos até ${displayDate(doc.retain_until)}</p><a href="/api/v1/documents/${encodeURIComponent(doc.id)}/download">Descarregar original · ${safe(doc.file_name)}</a><details><summary>Integridade do original</summary><p><code>SHA-256: ${safe(doc.sha256_hash)}</code></p></details></article>`).join('') || '<p class="empty">Ainda não há documentos. Utilize “+ Adicionar documento” para guardar o primeiro.</p>'}</div>`;
     const inlineAddBtn = document.querySelector('#addDocumentInline');
     if (inlineAddBtn) inlineAddBtn.onclick = openDocumentDialog;
   } catch (error) {
@@ -165,10 +170,13 @@ function openDocumentDialog() {
 
 const addDocumentBtn = document.querySelector('#addDocument');
 if (addDocumentBtn) addDocumentBtn.onclick = openDocumentDialog;
-document.querySelector('#closeDocument').onclick = () => { if (!savingDocument) documentDialog.close(); };
-documentDialog.addEventListener('cancel', event => { if (savingDocument) event.preventDefault(); });
-document.querySelector('#documentsButton').onclick = showDocuments;
+const closeDocumentBtn = document.querySelector('#closeDocument');
+if (closeDocumentBtn && documentDialog) closeDocumentBtn.onclick = () => { if (!savingDocument) documentDialog.close(); };
+if (documentDialog) documentDialog.addEventListener('cancel', event => { if (savingDocument) event.preventDefault(); });
+const documentsBtn = document.querySelector('#documentsButton');
+if (documentsBtn) documentsBtn.onclick = showDocuments;
 
+if (documentForm) {
 documentForm.onsubmit = async event => {
   event.preventDefault();
   if (savingDocument) return;
@@ -209,8 +217,11 @@ documentForm.onsubmit = async event => {
     document.querySelector('#closeDocument').disabled = false;
   }
 };
+}
 
-document.querySelector('#reportButton').onclick = async () => {
+const reportBtn = document.querySelector('#reportButton');
+if (reportBtn) {
+reportBtn.onclick = async () => {
   if (!data) return notify('Aguarde o carregamento dos dados do edifício.');
   const reportWindow = window.open('', '_blank');
   if (!reportWindow) return notify('Permita abrir o relatório numa nova janela.');
@@ -235,3 +246,4 @@ document.querySelector('#reportButton').onclick = async () => {
     button.disabled = false;
   }
 };
+}

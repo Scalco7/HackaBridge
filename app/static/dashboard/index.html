@@ -9,21 +9,17 @@
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@500&family=Libre+Franklin:wght@600;700&display=swap" rel="stylesheet" />
-    <link rel="stylesheet" href="/static/dashboard/styles.css" />
-    <link rel="stylesheet" href="/static/dashboard/cards.css" />
-    <link rel="stylesheet" href="/static/dashboard/documents.css" />
-    <link rel="stylesheet" href="/static/css/alerts-bell.css" />
+    <link rel="stylesheet" href="/static/dashboard/styles.css?v=2" />
+    <link rel="stylesheet" href="/static/dashboard/cards.css?v=2" />
+    <link rel="stylesheet" href="/static/dashboard/documents.css?v=3" />
+    <link rel="stylesheet" href="/static/css/alerts-bell.css?v=2" />
+    <script src="https://unpkg.com/lucide@0.468.0/dist/umd/lucide.min.js"></script>
   </head>
-  <body>
-    <aside class="side-menu" id="sideMenu">
-      <a href="#dashboard" class="side-link active" data-view="dashboard">Visão geral</a>
-      <a href="/plantas" class="side-link">Plantas 2D/3D</a>
-      <button class="side-link" id="historyButton" type="button">Histórico de avarias</button>
-      <button class="side-link" id="documentsButton" type="button">Documentos</button>
-      <a href="/manager/equipments" class="side-link">Gerir equipamentos</a>
-    </aside>
+  <body class="dashboard-layout">
     <header class="topbar">
-      <button class="menu-toggle" id="menuToggle" type="button" aria-label="Abrir menu">☰</button>
+      <button class="menu-toggle" id="menuToggle" type="button" aria-label="Alternar barra lateral" title="Recolher ou expandir menu">
+        <i data-lucide="menu" width="20" height="20"></i>
+      </button>
       <a class="brand" href="#dashboard" aria-label="modellame"><img src="/static/images/brand/logo-big.png" alt="modellame" /></a>
       <span class="building-name" id="buildingName"></span>
       <div style="margin-left: auto; display: inline-flex; align-items: center; gap: 14px;">
@@ -31,55 +27,212 @@
         <button class="profile" style="margin-left: 0;" type="button" id="profileButton"></button>
       </div>
     </header>
-    <main class="page">
-      <div class="page-heading">
-        <div><p class="eyebrow" id="today"></p><h1>Segurança do edifício</h1></div>
-        <div class="heading-actions">
-          <button class="text-button" id="reportButton" type="button">Gerar relatório ↗</button>
-          <button class="button add-document" id="newReportBtn" type="button"><span aria-hidden="true">＋</span> Novo report / manutenção</button>
+    <div class="dashboard-shell" id="dashboardShell">
+      <aside class="side-menu" id="sideMenu" aria-label="Navegação principal">
+        <div class="side-menu-header">
+          <span class="side-menu-title">Navegação</span>
+          <button class="side-collapse-btn" id="sideCollapseBtn" type="button" aria-label="Diminuir ou aumentar barra lateral" title="Diminuir / aumentar barra lateral">
+            <i data-lucide="panel-left-close" class="icon-collapse" width="16" height="16"></i>
+            <i data-lucide="panel-left-open" class="icon-expand" width="16" height="16"></i>
+          </button>
         </div>
+        <nav class="side-nav">
+          <a href="#dashboard" class="side-link active" data-view="dashboard" title="Visão geral">
+            <i data-lucide="layout-dashboard" class="side-icon" width="18" height="18"></i>
+            <span class="side-label">Visão geral</span>
+          </a>
+          <a href="/plantas" class="side-link" title="Plantas 2D/3D">
+            <i data-lucide="map" class="side-icon" width="18" height="18"></i>
+            <span class="side-label">Plantas 2D/3D</span>
+          </a>
+          <button class="side-link" id="historyButton" type="button" title="Histórico de avarias">
+            <i data-lucide="history" class="side-icon" width="18" height="18"></i>
+            <span class="side-label">Histórico de avarias</span>
+          </button>
+          <button class="side-link" id="documentsButton" type="button" title="Documentos">
+            <i data-lucide="file-text" class="side-icon" width="18" height="18"></i>
+            <span class="side-label">Documentos</span>
+          </button>
+          <a href="/manager/equipments" class="side-link" title="Gerir equipamentos">
+            <i data-lucide="wrench" class="side-icon" width="18" height="18"></i>
+            <span class="side-label">Gerir equipamentos</span>
+          </a>
+        </nav>
+      </aside>
+      <div class="side-backdrop" id="sideBackdrop" hidden></div>
+      <div class="dashboard-main">
+        <main class="page">
+          <div class="page-heading">
+            <div><p class="eyebrow" id="today"></p><h1>Segurança do edifício</h1></div>
+            <div class="heading-actions">
+              <button class="text-button btn-with-icon" id="reportButton" type="button">
+                <i data-lucide="file-output" width="16" height="16"></i>
+                <span>Gerar relatório</span>
+              </button>
+              <button class="button add-document btn-with-icon" id="newReportBtn" type="button">
+                <i data-lucide="plus" width="17" height="17"></i>
+                <span>Novo report / manutenção</span>
+              </button>
+            </div>
+          </div>
+          <section id="dashboard" aria-live="polite"></section>
+          <section id="resolution" hidden></section>
+        </main>
       </div>
-      <section id="dashboard" aria-live="polite"></section>
-      <section id="resolution" hidden></section>
-    </main>
+    </div>
     <div class="toast" id="toast" role="status" aria-live="polite"></div>
     <dialog id="newReportDialog" aria-labelledby="newReportTitle">
-      <form id="newReportForm">
+      <form id="newReportForm" novalidate>
         <div class="document-dialog-heading">
-          <h2 id="newReportTitle">Novo report / pedido de manutenção</h2>
+          <h2 id="newReportTitle">Novo registo de segurança</h2>
           <button type="button" id="closeNewReport" class="text-button" aria-label="Fechar formulário">Fechar</button>
         </div>
-        <p>Registe uma nova avaria (RS 3) ou pedido de manutenção para um equipamento do edifício.</p>
-        <label>Equipamento
-          <select name="equipment_token" id="newReportEquipment" required>
-            <option value="">A carregar equipamentos…</option>
+        <p id="newReportSubtitle">Escolha se pretende registar uma avaria em equipamento (RS 3), uma ocorrência SCIE (RS 7) ou uma manutenção já realizada (RS 5).</p>
+
+        <label>Tipo de pedido / registo
+          <select name="request_kind" id="newReportKind" required>
+            <option value="rs3">Avaria em equipamento (RS 3)</option>
+            <option value="rs7">Ocorrência SCIE (RS 7)</option>
+            <option value="rs5">Manutenção realizada (RS 5)</option>
           </select>
         </label>
-        <div class="form-row">
-          <label>Tipo de pedido
-            <select name="request_kind" required>
-              <option value="incident">Avaria / Ocorrência (RS 3)</option>
-              <option value="maintenance">Pedido de Manutenção</option>
+
+        <!-- Secção 1: Avaria em equipamento (RS 3) -->
+        <div class="report-mode-section" data-report-section="rs3">
+          <label>Equipamento
+            <select name="equipment_token" id="newReportEquipment">
+              <option value="">A carregar equipamentos…</option>
             </select>
           </label>
           <label>Prioridade
-            <select name="severity" required>
+            <select name="severity">
               <option value="HIGH">Urgente</option>
               <option value="MEDIUM" selected>Normal / Pendente</option>
               <option value="CRITICAL">Crítica — equipamento inoperante</option>
               <option value="LOW">Baixa</option>
             </select>
           </label>
+          <label>Título / resumo curto
+            <input name="rs3_title" maxlength="200" placeholder="Ex.: Lacre rompido ou manómetro sem pressão" />
+          </label>
+          <label>Descrição detalhada <span class="optional">(opcional)</span>
+            <textarea name="rs3_description" rows="3" maxlength="2000" placeholder="Descreva a avaria detetada no equipamento..."></textarea>
+          </label>
         </div>
-        <label>Título / resumo curto
-          <input name="title" maxlength="200" required placeholder="Ex.: Lacre rompido ou necessidade de recarga" />
-        </label>
-        <label>Descrição detalhada <span class="optional">(opcional)</span>
-          <textarea name="description" rows="3" maxlength="2000" placeholder="Descreva o problema detetado ou o serviço necessário..."></textarea>
-        </label>
+
+        <!-- Secção 2: Ocorrência SCIE (RS 7) -->
+        <div class="report-mode-section" data-report-section="rs7" hidden>
+          <div class="form-row">
+            <label>Título da ocorrência
+              <input name="rs7_title" maxlength="200" placeholder="Ex.: Princípio de incêndio na copa / Alarme acionado" />
+            </label>
+            <label>Local da ocorrência <span class="optional">(opcional)</span>
+              <input name="rs7_location" maxlength="255" placeholder="Ex.: Piso 1 · corredor norte" />
+            </label>
+          </div>
+          <label>Descrição da ocorrência
+            <textarea name="rs7_description" rows="3" maxlength="4000" placeholder="Descreva o que aconteceu, quando foi detetado e como foi controlado..."></textarea>
+          </label>
+          <div class="equipment-picker-block">
+            <div class="equipment-picker-header">
+              <strong>Equipamentos danificados ou gastos <span class="optional">(opcional — pode selecionar vários)</span></strong>
+              <small>Cada equipamento selecionado abre automaticamente uma avaria (RS 3) para manutenção.</small>
+            </div>
+            <div class="equipment-checklist" id="rs7EquipmentList">
+              <p class="empty-picker">A carregar equipamentos…</p>
+            </div>
+          </div>
+          <div class="form-row">
+            <label>Medida(s) preventiva(s) <span class="optional">(opcional)</span>
+              <textarea name="rs7_preventive" rows="2" maxlength="2000" placeholder="Medidas para evitar recorrência (consta no RS 7)..."></textarea>
+            </label>
+            <label>Ação(ões) corretiva(s) <span class="optional">(opcional)</span>
+              <textarea name="rs7_corrective" rows="2" maxlength="2000" placeholder="Ações imediatas tomadas (consta no RS 7)..."></textarea>
+            </label>
+          </div>
+        </div>
+
+        <!-- Secção 3: Manutenção realizada (RS 5) sem avaria prévia -->
+        <div class="report-mode-section" data-report-section="rs5" hidden>
+          <div class="form-row">
+            <label>Tipo de manutenção
+              <select name="maintenance_type">
+                <option value="PREVENTIVE">Manutenção preventiva</option>
+                <option value="PERIODIC_INSPECTION">Inspeção / verificação periódica</option>
+                <option value="CORRECTIVE">Manutenção corretiva</option>
+                <option value="RECHARGE_REPLACEMENT">Recarga / substituição</option>
+              </select>
+            </label>
+            <label>Data da manutenção
+              <input name="rs5_date" id="rs5DateInput" type="date" />
+            </label>
+          </div>
+
+          <div class="equipment-picker-block">
+            <div class="equipment-picker-header">
+              <strong>Equipamentos abrangidos *</strong>
+              <small>Selecione um ou mais equipamentos cobertos por esta manutenção e pelos documentos abaixo.</small>
+            </div>
+            <div class="equipment-checklist" id="rs5EquipmentList">
+              <p class="empty-picker">A carregar equipamentos…</p>
+            </div>
+          </div>
+
+          <div class="mandatory-docs-block">
+            <div class="mandatory-docs-title">
+              <span>Documentos obrigatórios da manutenção</span>
+              <span class="mandatory-badge">Obrigatório p/ inspeção</span>
+            </div>
+
+            <div class="doc-requirement-card">
+              <strong>1. Laudo Técnico / Relatório de Manutenção *</strong>
+              <small>Ao anexar PDF ou imagem, o sistema extrai automaticamente sugestões para os campos abaixo.</small>
+              <input type="file" name="rs5_tech_report_file" id="rs5TechReportFile" accept="application/pdf,image/jpeg,image/png,image/webp" />
+              <small id="rs5TechExtractStatus" role="status"></small>
+              <div id="rs5ExistingTechWrap" hidden>
+                <span class="doc-or-divider">ou selecionar laudo já arquivado</span>
+                <select name="rs5_existing_tech_id" id="rs5ExistingTechSelect"></select>
+              </div>
+            </div>
+
+            <div class="doc-requirement-card">
+              <strong>2. Declaração / Termo de Responsabilidade *</strong>
+              <small>Declaração assinada pela empresa/técnico responsável pelos equipamentos intervencionados.</small>
+              <input type="file" name="rs5_resp_term_file" id="rs5RespTermFile" accept="application/pdf,image/jpeg,image/png,image/webp" />
+              <div id="rs5ExistingTermWrap" hidden>
+                <span class="doc-or-divider">ou selecionar declaração já arquivada</span>
+                <select name="rs5_existing_term_id" id="rs5ExistingTermSelect"></select>
+              </div>
+            </div>
+          </div>
+
+          <div class="form-row">
+            <label>Empresa / técnico executor
+              <input name="rs5_provider" maxlength="150" placeholder="Nome do técnico ou empresa certificada" />
+            </label>
+            <label>Ref. do laudo / relatório <span class="optional">(opcional)</span>
+              <input name="rs5_reference" maxlength="120" placeholder="Ex.: LAUDO-2026-102" />
+            </label>
+          </div>
+          <label>Descrição do trabalho realizado
+            <textarea name="rs5_work" rows="3" maxlength="4000" placeholder="Descreva a manutenção preventiva, verificação, recarga ou substituição realizada..."></textarea>
+          </label>
+          <div class="form-row">
+            <label>Materiais / peças substituídas <span class="optional">(opcional)</span>
+              <input name="rs5_materials" maxlength="500" placeholder="Ex.: lacre, selo, carga de pó ABC" />
+            </label>
+            <label>Próxima manutenção recomendada <span class="optional">(opcional)</span>
+              <input name="rs5_next_date" type="date" />
+            </label>
+          </div>
+          <label>Observações adicionais <span class="optional">(opcional)</span>
+            <textarea name="rs5_observations" rows="2" maxlength="2000" placeholder="Notas complementares para o registo RS 5..."></textarea>
+          </label>
+        </div>
+
         <p id="newReportError" class="form-error-inline" role="alert" hidden></p>
         <div class="form-actions">
-          <button type="submit" class="button" id="saveNewReport">Criar pedido</button>
+          <button type="submit" class="button" id="saveNewReport">Registar avaria (RS 3)</button>
         </div>
       </form>
     </dialog>
@@ -105,9 +258,9 @@
         <div class="form-actions"><button type="submit" class="button" id="saveDocument">Guardar documento</button></div>
       </form>
     </dialog>
-    <script src="/static/dashboard/report.js"></script>
-    <script src="/static/dashboard/app.js"></script>
-    <script src="/static/dashboard/documents.js"></script>
-    <script src="/static/js/alerts-bell.js"></script>
+    <script src="/static/dashboard/report.js?v=2"></script>
+    <script src="/static/dashboard/app.js?v=3"></script>
+    <script src="/static/dashboard/documents.js?v=2"></script>
+    <script src="/static/js/alerts-bell.js?v=2"></script>
   </body>
 </html>

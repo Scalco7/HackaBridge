@@ -15,8 +15,9 @@ from app.core.config import settings
 from app.core.database import init_db
 from app.core.exceptions import register_exception_handlers
 from app.core.logging import setup_logging
-from app.modules.equipments.router import public_page_router
+from app.modules.dashboard.router import page_router as dashboard_page_router
 from app.modules.digital_twin.router import page_router as digital_twin_page_router
+from app.modules.equipments.router import public_page_router
 
 STATIC_DIR = Path(__file__).resolve().parent / "static"
 
@@ -58,16 +59,13 @@ def create_app() -> FastAPI:
     register_exception_handlers(app)
     app.mount("/static", StaticFiles(directory=str(STATIC_DIR)), name="static")
     app.include_router(api_router, prefix=settings.API_V1_PREFIX)
+    app.include_router(dashboard_page_router)
     app.include_router(public_page_router)
     app.include_router(digital_twin_page_router)
 
     @app.get("/favicon.ico", include_in_schema=False)
     def favicon() -> FileResponse:
         return FileResponse(STATIC_DIR / "images/brand/logo.ico", media_type="image/x-icon")
-
-    @app.get("/", tags=["Root"], summary="Dashboard principal da plataforma")
-    def root() -> FileResponse:
-        return FileResponse(STATIC_DIR / "dashboard/index.html")
 
     return app
 

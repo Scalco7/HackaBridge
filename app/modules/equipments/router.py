@@ -146,6 +146,16 @@ def update_equipment(
 
 
 @public_page_router.get(
+    "/equipamentos",
+    response_class=HTMLResponse,
+    summary="Gestão de inventário de equipamentos",
+)
+@public_page_router.get(
+    "/equipments",
+    response_class=HTMLResponse,
+    include_in_schema=False,
+)
+@public_page_router.get(
     "/manager/equipments",
     response_class=HTMLResponse,
     summary="Gestão de inventário de equipamentos (registo e alteração para gestor de segurança)",
@@ -154,6 +164,7 @@ def manager_equipments_page(request: Request) -> HTMLResponse:
     return templates.TemplateResponse(
         request=request,
         name="manager_equipments.html",
+        context={"active_nav": "equipamentos"},
     )
 
 

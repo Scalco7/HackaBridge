@@ -1,0 +1,190 @@
+{% extends "base_app.html" %}
+
+{% block meta_description %}Avarias, manutenções e conformidade SCIE do edifício{% endblock %}
+{% block title %}Visão geral — SOTER{% endblock %}
+{% block topbar_section_label %}VISÃO GERAL{% endblock %}
+
+{% block head_extra %}
+  <link rel="stylesheet" href="/static/dashboard/styles.css?v=7" />
+  <link rel="stylesheet" href="/static/dashboard/cards.css?v=7" />
+  <link rel="stylesheet" href="/static/dashboard/documents.css?v=7" />
+{% endblock %}
+
+{% block content %}
+  <div class="page-heading">
+    <div>
+      <p class="eyebrow" id="today">A carregar…</p>
+      <h1>Segurança do edifício</h1>
+      <p class="subtitle">Acompanhe avarias por resolver, manutenções programadas e equipamentos em dia.</p>
+    </div>
+    <div class="heading-actions">
+      <button class="btn-secondary" id="reportButton" type="button">Gerar relatório</button>
+    </div>
+  </div>
+
+  <div class="page-actions-bar" id="quickActionsBar" aria-label="Ações de registo">
+    <button type="button" class="page-action-btn tone-rs3" id="actionRegisterAnomalyBtn">Registar anomalia</button>
+    <button type="button" class="page-action-btn tone-rs5" id="actionPeriodicMaintBtn">Finalizar manutenção periódica</button>
+    <button type="button" class="page-action-btn tone-rs7" id="actionRegisterOccurrenceBtn">Registar ocorrência</button>
+  </div>
+
+  <section id="dashboard" aria-live="polite">
+    <div class="equipment-board" aria-busy="true" aria-label="A carregar equipamentos do edifício">
+      <div class="equipment-section">
+        <div class="equipment-heading">
+          <div style="width: 100%; max-width: 340px;">
+            <span class="skel skel-title" style="width: 58%;"></span>
+            <span class="skel skel-subtitle" style="width: 86%;"></span>
+          </div>
+        </div>
+        <div class="equipment-grid">
+          <div class="skel-card" aria-hidden="true">
+            <div class="skel-row-flex"><span class="skel skel-badge" style="width: 68px;"></span><span class="skel" style="width: 16px; height: 16px;"></span></div>
+            <span class="skel skel-title" style="width: 72%; height: 15px;"></span>
+            <span class="skel skel-line-sm" style="width: 84%;"></span>
+          </div>
+          <div class="skel-card" aria-hidden="true">
+            <div class="skel-row-flex"><span class="skel skel-badge" style="width: 68px;"></span><span class="skel" style="width: 16px; height: 16px;"></span></div>
+            <span class="skel skel-title" style="width: 64%; height: 15px;"></span>
+            <span class="skel skel-line-sm" style="width: 78%;"></span>
+          </div>
+          <div class="skel-card" aria-hidden="true">
+            <div class="skel-row-flex"><span class="skel skel-badge" style="width: 68px;"></span><span class="skel" style="width: 16px; height: 16px;"></span></div>
+            <span class="skel skel-title" style="width: 76%; height: 15px;"></span>
+            <span class="skel skel-line-sm" style="width: 70%;"></span>
+          </div>
+        </div>
+      </div>
+      <div class="equipment-section green">
+        <div class="equipment-heading">
+          <div style="width: 100%; max-width: 320px;">
+            <span class="skel skel-title" style="width: 52%;"></span>
+            <span class="skel skel-subtitle" style="width: 74%;"></span>
+          </div>
+        </div>
+        <div class="equipment-grid">
+          <div class="skel-card" aria-hidden="true">
+            <div class="skel-row-flex"><span class="skel skel-badge" style="width: 68px;"></span><span class="skel" style="width: 16px; height: 16px;"></span></div>
+            <span class="skel skel-title" style="width: 68%; height: 15px;"></span>
+            <span class="skel skel-line-sm" style="width: 80%;"></span>
+          </div>
+          <div class="skel-card" aria-hidden="true">
+            <div class="skel-row-flex"><span class="skel skel-badge" style="width: 68px;"></span><span class="skel" style="width: 16px; height: 16px;"></span></div>
+            <span class="skel skel-title" style="width: 62%; height: 15px;"></span>
+            <span class="skel skel-line-sm" style="width: 75%;"></span>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+  <section id="resolution" hidden></section>
+{% endblock %}
+
+{% block modals %}
+  <!-- Modal 1: Registar Anomalia (RS 3) -> cria ticket de manutenção -->
+  <dialog id="newReportDialog" aria-labelledby="newReportTitle">
+    <form id="newReportForm">
+      <div class="document-dialog-heading">
+        <div>
+          <span class="dialog-eyebrow">REGISTO DE ANOMALIA · RS 3</span>
+          <h2 id="newReportTitle">Registar anomalia e abrir ticket</h2>
+        </div>
+        <button type="button" id="closeNewReport" class="btn-secondary" aria-label="Fechar formulário">Fechar</button>
+      </div>
+      <p>Registe uma anomalia num equipamento ou sistema de segurança (RS 3). Será criado automaticamente um ticket pendente de manutenção.</p>
+      <label>Equipamento afetado *
+        <select name="equipment_token" id="newReportEquipment" required>
+          <option value="">A carregar equipamentos…</option>
+        </select>
+      </label>
+      <div class="form-row">
+        <label>Impacto / Prioridade *
+          <select name="severity" required>
+            <option value="HIGH" selected>Urgente</option>
+            <option value="CRITICAL">Crítica — equipamento inoperante</option>
+            <option value="MEDIUM">Normal / Pendente</option>
+            <option value="LOW">Baixa</option>
+          </select>
+        </label>
+        <label>Responsável pelo registo <span class="optional">(opcional)</span>
+          <input name="reporter_name" maxlength="150" placeholder="Ex.: Mariana Silva" />
+        </label>
+      </div>
+      <label>Título / resumo da anomalia *
+        <input name="title" maxlength="200" required placeholder="Ex.: Lacre rompido, pressão baixa ou porta não fecha" />
+      </label>
+      <label>Descrição detalhada <span class="optional">(opcional)</span>
+        <textarea name="description" rows="3" maxlength="2000" placeholder="Descreva o problema detetado e o impacto na segurança..."></textarea>
+      </label>
+      <p id="newReportError" class="form-error-inline" role="alert" hidden></p>
+      <div class="form-actions">
+        <button type="submit" class="btn-primary" id="saveNewReport">Criar RS 3 e abrir ticket</button>
+      </div>
+    </form>
+  </dialog>
+
+  <!-- Modal 3: Registar Ocorrência (RS 7) com 1 ou mais equipamentos + descrição por equipamento -->
+  <dialog id="occurrenceDialog" aria-labelledby="occurrenceTitle">
+    <form id="occurrenceForm">
+      <div class="document-dialog-heading">
+        <div>
+          <span class="dialog-eyebrow">RELATÓRIO DE OCORRÊNCIA · RS 7</span>
+          <h2 id="occurrenceTitle">Registar ocorrência SCIE</h2>
+        </div>
+        <button type="button" id="closeOccurrence" class="btn-secondary" aria-label="Fechar formulário">Fechar</button>
+      </div>
+      <p>Registe uma ocorrência relacionada com segurança contra incêndio (RS 7) e associe um ou mais equipamentos envolvidos com a respetiva descrição.</p>
+
+      <label>Título da ocorrência *
+        <input name="title" maxlength="200" required placeholder="Ex.: Acionamento de alarme no Piso 1 ou utilização de extintor" />
+      </label>
+
+      <div class="form-row">
+        <label>Data e hora da ocorrência *
+          <input name="occurred_at" id="occurrenceDateTime" type="datetime-local" required />
+        </label>
+        <label>Localização <span class="optional">(opcional)</span>
+          <input name="location_text" maxlength="255" placeholder="Ex.: Piso 1 · Corredor norte" />
+        </label>
+      </div>
+
+      <label>Descrição geral / relatório da ocorrência *
+        <textarea name="description" rows="3" maxlength="4000" required placeholder="Descreva o que aconteceu, medidas tomadas no momento e eventual impacto..."></textarea>
+      </label>
+
+      <div class="occurrence-equipments-block">
+        <div class="occurrence-equipments-header">
+          <div>
+            <strong>Equipamentos relacionados *</strong>
+            <small>Associe 1 ou mais equipamentos e descreva o estado ou envolvimento de cada um.</small>
+          </div>
+          <button type="button" class="btn-secondary" id="addOccurrenceEqBtn">
+            <i data-lucide="plus" width="14" height="14"></i>
+            <span>Adicionar equipamento</span>
+          </button>
+        </div>
+        <div id="occurrenceEquipmentsList" class="occurrence-equipments-list"></div>
+      </div>
+
+      <div class="form-row">
+        <label>Responsável pelo registo <span class="optional">(opcional)</span>
+          <input name="intervener_name" maxlength="150" placeholder="Ex.: Mariana Silva" />
+        </label>
+        <label>Observações adicionais <span class="optional">(opcional)</span>
+          <input name="observations" maxlength="2000" placeholder="Notas complementares para auditoria..." />
+        </label>
+      </div>
+
+      <p id="occurrenceError" class="form-error-inline" role="alert" hidden></p>
+      <div class="form-actions">
+        <button type="submit" class="btn-primary" id="saveOccurrence">Guardar ocorrência (RS 7)</button>
+      </div>
+    </form>
+  </dialog>
+{% endblock %}
+
+{% block scripts %}
+  <script src="/static/dashboard/report.js?v=5"></script>
+  <script src="/static/dashboard/app.js?v=5"></script>
+  <script src="/static/dashboard/documents.js?v=5"></script>
+{% endblock %}
