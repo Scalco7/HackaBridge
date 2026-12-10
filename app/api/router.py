@@ -14,6 +14,7 @@ from app.modules.documents.router import router as documents_router
 from app.modules.equipments.router import router as equipments_router
 from app.modules.health.router import router as health_router
 from app.modules.items.router import router as items_router
+from app.modules.organizations.router import router as organizations_router
 from app.modules.safety_records.router import router as safety_records_router
 
 api_router = APIRouter()
@@ -25,5 +26,6 @@ api_router.include_router(digital_twin_router)
 api_router.include_router(documents_router)
 api_router.include_router(equipments_router)
 api_router.include_router(alerts_router)
+api_router.include_router(organizations_router)
 api_router.include_router(safety_records_router)
 api_router.include_router(items_router)

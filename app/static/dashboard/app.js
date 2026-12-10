@@ -107,9 +107,15 @@ function renderDashboard() {
               ? 'Manutenção próxima'
               : 'Em dia';
           const actionBtn = tone === 'red'
-            ? `<button class="text-button btn-with-icon" type="button" data-resolve="${safe(item.id)}"><span>Tratar</span><i data-lucide="arrow-right" width="13" height="13"></i></button>`
+            ? `<div class="card-bottom-actions">
+                <button class="text-button btn-with-icon" type="button" data-anepc-contact="${safe(item.id)}" data-anepc-context="${safe(item.description || item.equipment)}" title="Ver empresas certificadas pela ANEPC em Bragança"><i data-lucide="phone" width="13" height="13"></i><span>Contactar ANEPC</span></button>
+                <button class="text-button btn-with-icon" type="button" data-resolve="${safe(item.id)}"><span>Tratar</span><i data-lucide="arrow-right" width="13" height="13"></i></button>
+              </div>`
             : tone === 'amber'
-              ? `<button class="text-button btn-with-icon" type="button" data-maintain="${safe(item.id)}"><span>Registar</span><i data-lucide="arrow-right" width="13" height="13"></i></button>`
+              ? `<div class="card-bottom-actions">
+                  <button class="text-button btn-with-icon" type="button" data-anepc-contact="${safe(item.id)}" data-anepc-context="Manutenção periódica prevista até ${safe(item.dueDate || '')}" title="Ver empresas certificadas pela ANEPC em Bragança"><i data-lucide="phone" width="13" height="13"></i><span>Contactar ANEPC</span></button>
+                  <button class="text-button btn-with-icon" type="button" data-maintain="${safe(item.id)}"><span>Registar</span><i data-lucide="arrow-right" width="13" height="13"></i></button>
+                </div>`
               : '';
           return `
             <article class="equipment-card" data-expand-card data-card-code="${safe(item.id)}" tabindex="0" aria-expanded="false">
@@ -209,6 +215,7 @@ function renderDashboard() {
 
   dashboard.querySelectorAll('[data-resolve]').forEach(button => button.onclick = (e) => { e.stopPropagation(); openResolution([button.dataset.resolve]); });
   dashboard.querySelectorAll('[data-maintain]').forEach(button => button.onclick = (e) => { e.stopPropagation(); openMaintenance([button.dataset.maintain]); });
+  dashboard.querySelectorAll('[data-anepc-contact]').forEach(button => button.onclick = (e) => { e.stopPropagation(); openAnepcContactsModal(button.dataset.anepcContact, button.dataset.anepcContext || ''); });
   dashboard.querySelectorAll('[data-firefighter-task]').forEach(button => button.onclick = (e) => { e.stopPropagation(); openFirefighterReportModal(button.dataset.firefighterTask); });
   const resolve = document.querySelector('#resolveSelected');
   if (resolve) resolve.onclick = () => openResolution([...dashboard.querySelectorAll('[data-incident-select]:checked')].map(node => node.dataset.incidentSelect));
@@ -611,6 +618,7 @@ function closeResolution() {
   dashboard.hidden = false;
   if (quickActionsBar) quickActionsBar.hidden = false;
   renderDashboard();
+  refreshMiniPlanData();
 }
 
 // --- Compatibilidade com links legados (#history / #documents) ---
@@ -1132,6 +1140,30 @@ function renderMiniPlan() {
   if (open2dLink) open2dLink.href = buildMiniPlanUrl('2d');
 }
 
+async function refreshMiniPlanData() {
+  const aside = document.querySelector('#miniPlanAside');
+  if (!aside) return;
+  try {
+    const res = await fetch('/api/v1/digital-twin/buildings', { cache: 'no-store' });
+    if (!res.ok) throw new Error('Falha ao carregar planta 2D');
+    const buildings = await res.json();
+    if (!Array.isArray(buildings) || !buildings.length) {
+      aside.hidden = true;
+      return;
+    }
+    const chosen = buildings.find((b) => (b.floors || []).some((f) => (f.equipments || []).length > 0)) || buildings[0];
+    const prevFloorId = miniPlanState.floorId;
+    miniPlanState.building = chosen;
+    miniPlanState.floorId = chosen.floors?.some((f) => f.id === prevFloorId)
+      ? prevFloorId
+      : (chosen.floors?.[0]?.id || null);
+    renderMiniPlan();
+    refreshIcons();
+  } catch {
+    aside.hidden = true;
+  }
+}
+
 async function initMiniPlanWidget() {
   const stage = document.querySelector('#miniPlanStage');
   const aside = document.querySelector('#miniPlanAside');
@@ -1148,22 +1180,116 @@ async function initMiniPlanWidget() {
     }
   });
 
+  await refreshMiniPlanData();
+}
+
+// --- Modal 5: Empresas certificadas pela ANEPC (Região de Bragança) ---
+const anepcContactsDialog = document.querySelector('#anepcContactsDialog');
+const anepcContactsList = document.querySelector('#anepcContactsList');
+const anepcContactsSubtitle = document.querySelector('#anepcContactsSubtitle');
+const anepcPortalLink = document.querySelector('#anepcPortalLink');
+const closeAnepcContactsBtn = document.querySelector('#closeAnepcContacts');
+
+if (closeAnepcContactsBtn && anepcContactsDialog) {
+  closeAnepcContactsBtn.onclick = () => anepcContactsDialog.close();
+}
+
+async function openAnepcContactsModal(equipmentCode, contextText = '') {
+  if (!anepcContactsDialog || !anepcContactsList) return;
+  if (anepcContactsSubtitle) {
+    anepcContactsSubtitle.textContent = `A procurar empresas certificadas pela ANEPC em Bragança para ${equipmentCode}…`;
+  }
+  anepcContactsList.innerHTML = `
+    <div class="skel-card" aria-hidden="true">
+      <div class="skel-row-flex"><span class="skel skel-title" style="width:52%;"></span><span class="skel skel-badge" style="width:96px;"></span></div>
+      <span class="skel skel-line-sm" style="width:72%;"></span>
+      <span class="skel skel-line" style="width:86%;"></span>
+    </div>
+    <div class="skel-card" aria-hidden="true">
+      <div class="skel-row-flex"><span class="skel skel-title" style="width:46%;"></span><span class="skel skel-badge" style="width:96px;"></span></div>
+      <span class="skel skel-line-sm" style="width:66%;"></span>
+      <span class="skel skel-line" style="width:80%;"></span>
+    </div>`;
+  anepcContactsDialog.showModal();
+
   try {
-    const res = await fetch('/api/v1/digital-twin/buildings', { cache: 'no-store' });
-    if (!res.ok) throw new Error('Falha ao carregar planta 2D');
-    const buildings = await res.json();
-    if (!Array.isArray(buildings) || !buildings.length) {
-      aside.hidden = true;
+    const params = new URLSearchParams({ equipment_code: equipmentCode, district: 'Bragança' });
+    const res = await fetch(`/api/v1/companies/recommended?${params.toString()}`);
+    if (!res.ok) throw new Error('Não foi possível consultar as empresas certificadas.');
+    const payload = await res.json();
+
+    if (anepcPortalLink && payload.anepc_portal_url) {
+      anepcPortalLink.href = payload.anepc_portal_url;
+    }
+    if (anepcContactsSubtitle) {
+      const scopeText = payload.system_type_label ? ` (${payload.system_type_label})` : '';
+      anepcContactsSubtitle.textContent = `Empresas com registo ativo na ANEPC no distrito de ${payload.district} habilitadas para ${equipmentCode}${scopeText}.`;
+    }
+
+    const companies = Array.isArray(payload.companies) ? payload.companies : [];
+    if (!companies.length) {
+      anepcContactsList.innerHTML = '<p class="empty">Nenhuma empresa certificada pela ANEPC encontrada para este tipo de equipamento em Bragança.</p>';
       return;
     }
-    // Prefere edifício que já possua pisos e equipamentos com coordenadas
-    const chosen = buildings.find((b) => (b.floors || []).some((f) => (f.equipments || []).length > 0)) || buildings[0];
-    miniPlanState.building = chosen;
-    miniPlanState.floorId = chosen.floors?.[0]?.id || null;
-    renderMiniPlan();
+
+    const buildingLabel = data?.building || 'Edifício';
+    anepcContactsList.innerHTML = companies.map((comp) => {
+      const subject = encodeURIComponent(`Manutenção SCIE — ${equipmentCode} (${buildingLabel})`);
+      const plainMsg = `Bom dia, precisamos de manutenção no equipamento ${equipmentCode} (${buildingLabel}, Bragança). Detalhes: ${contextText || 'Manutenção preventiva / corretiva.'}`;
+      const body = encodeURIComponent(plainMsg);
+      const waDigits = String(comp.phone || '').replace(/\D+/g, '');
+      const waHref = waDigits ? `https://wa.me/${waDigits}?text=${encodeURIComponent(plainMsg)}` : '';
+      const mapsQuery = encodeURIComponent(comp.address || `${comp.name}, ${comp.district}, Portugal`);
+      const mapsHref = `https://www.google.com/maps/search/?api=1&query=${mapsQuery}`;
+      const metaParts = [
+        comp.tax_id ? `NIF ${comp.tax_id}` : null,
+        comp.anepc_valid_until
+          ? `Válido até ${new Date(comp.anepc_valid_until + 'T12:00:00').toLocaleDateString('pt-PT')}`
+          : null,
+      ].filter(Boolean);
+      return `
+        <article class="anepc-company-card">
+          <div class="anepc-company-top">
+            <h3>${safe(comp.name)}</h3>
+            <span class="anepc-badge">✓ ${safe(comp.anepc_registration)}</span>
+          </div>
+          <div class="anepc-company-meta-row">
+            <p class="anepc-company-meta">${safe(metaParts.join(' · ') || comp.district)}</p>
+            <a class="anepc-maps-link" href="${mapsHref}" target="_blank" rel="noopener" title="${safe(comp.address || comp.district)}">
+              <i data-lucide="map-pin" width="12" height="12"></i>
+              <span>Mapa ↗</span>
+            </a>
+          </div>
+          <div class="anepc-scopes">
+            ${(comp.certified_scope_labels || []).map((lbl) => `<span class="anepc-scope-tag">${safe(lbl)}</span>`).join('')}
+          </div>
+          <div class="anepc-company-actions">
+            ${waHref ? `<a class="anepc-act anepc-act-primary" href="${waHref}" target="_blank" rel="noopener"><i data-lucide="message-circle" width="14" height="14"></i><span>WhatsApp</span></a>` : ''}
+            ${comp.email ? `<a class="anepc-act anepc-act-secondary" href="mailto:${safe(comp.email)}?subject=${subject}&body=${body}"><i data-lucide="mail" width="14" height="14"></i><span>E-mail</span></a>` : ''}
+            ${comp.phone ? `<button type="button" class="anepc-act anepc-act-secondary" data-copy-phone="${safe(comp.phone)}"><i data-lucide="copy" width="13" height="13"></i><span>Copiar tel.</span></button>` : ''}
+          </div>
+        </article>`;
+    }).join('');
+
+    anepcContactsList.querySelectorAll('[data-copy-phone]').forEach((btn) => {
+      btn.addEventListener('click', async () => {
+        const phone = btn.dataset.copyPhone || '';
+        try {
+          await navigator.clipboard.writeText(phone);
+          const label = btn.querySelector('span');
+          if (label) label.textContent = 'Copiado ✓';
+          notify(`Telefone copiado: ${phone}`);
+          window.setTimeout(() => {
+            if (label) label.textContent = 'Copiar tel.';
+          }, 1800);
+        } catch {
+          notify(`Telefone: ${phone}`);
+        }
+      });
+    });
     refreshIcons();
-  } catch {
-    aside.hidden = true;
+  } catch (err) {
+    anepcContactsList.innerHTML = `<p class="form-error-inline">${safe(err.message || 'Erro ao carregar empresas certificadas.')}</p>`;
   }
 }
 

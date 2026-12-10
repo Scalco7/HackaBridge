@@ -1,6 +1,6 @@
 """Rotas da demonstração do dashboard e exportação oficial de Registos de Segurança (RS 1–10)."""
 
-from datetime import datetime
+from datetime import date, datetime
 from pathlib import Path
 
 from fastapi import APIRouter, Depends, Request
@@ -10,8 +10,15 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app.core.database import get_db
+from app.modules.equipments.models import Equipment, EquipmentStatus
 from app.modules.organizations.models import Building, ExternalCompany, Floor, Zone
-from app.modules.safety_records.models import RSGroup, SafetyRecord
+from app.modules.safety_records.models import (
+    Anomaly,
+    AnomalySeverity,
+    RecordStatus,
+    RSGroup,
+    SafetyRecord,
+)
 
 router = APIRouter(prefix="/dashboard", tags=["Dashboard"])
 page_router = APIRouter(tags=["App Pages"])
@@ -67,24 +74,181 @@ def javascript() -> FileResponse:
     return FileResponse(STATIC / "dashboard/app.js")
 
 
+_MONTHS_SHORT_PT = [
+    "jan", "fev", "mar", "abr", "mai", "jun",
+    "jul", "ago", "set", "out", "nov", "dez",
+]
+_MONTHS_FULL_PT = [
+    "janeiro", "fevereiro", "março", "abril", "maio", "junho",
+    "julho", "agosto", "setembro", "outubro", "novembro", "dezembro",
+]
+
+
+def _fmt_short_date(d: date | datetime | None) -> str:
+    if d is None:
+        return "Sem data"
+    return f"{d.day:02d} {_MONTHS_SHORT_PT[d.month - 1]} {d.year}"
+
+
 @router.get("/data")
-def dashboard_data() -> dict:
-    return {"building": "Edifício Atlântico", "manager": "Mariana Silva",
-            "date": "10 de dezembro de 2026", "history": [],
+def dashboard_data(db: Session = Depends(get_db)) -> dict:
+    """Retorna avarias abertas, manutenções próximas e equipamentos em dia a partir do banco de dados."""
+    today = date.today()
+    today_label = f"{today.day} de {_MONTHS_FULL_PT[today.month - 1]} de {today.year}"
+
+    # Carrega avarias abertas (RS 2 / RS 3 — incluindo reportes de visitantes/anónimos via QR Code)
+    open_anomaly_rows = db.execute(
+        select(Anomaly, SafetyRecord, Equipment, Floor, Zone)
+        .join(SafetyRecord, Anomaly.safety_record_id == SafetyRecord.id)
+        .outerjoin(Equipment, Anomaly.equipment_id == Equipment.id)
+        .outerjoin(Floor, Equipment.floor_id == Floor.id)
+        .outerjoin(Zone, Equipment.zone_id == Zone.id)
+        .where(SafetyRecord.status.in_([RecordStatus.OPEN, RecordStatus.IN_PROGRESS]))
+        .order_by(SafetyRecord.occurred_at.desc())
+    ).all()
+
+    equipment_rows = db.execute(
+        select(Equipment, Floor, Zone, Building)
+        .outerjoin(Floor, Equipment.floor_id == Floor.id)
+        .outerjoin(Zone, Equipment.zone_id == Zone.id)
+        .outerjoin(Building, Equipment.building_id == Building.id)
+        .order_by(Equipment.asset_code.asc())
+    ).all()
+
+    # Fallback para demonstração caso o banco esteja completamente vazio
+    if not open_anomaly_rows and not equipment_rows:
+        return {
+            "building": "Edifício Atlântico",
+            "manager": "Mariana Silva",
+            "date": today_label,
+            "history": [],
             "healthy": [
                 {"id": "EXT-022", "equipment": "Extintor de pó ABC", "location": "Piso 2 · corredor", "dueDate": "10 out 2027"},
                 {"id": "PCF-002", "equipment": "Porta corta-fogo", "location": "Piso 0 · saída sul", "dueDate": "15 set 2027"},
-                {"id": "BIA-004", "equipment": "Boca de incêndio", "location": "Piso 1 · escadas", "dueDate": "20 ago 2027"}],
+                {"id": "BIA-004", "equipment": "Boca de incêndio", "location": "Piso 1 · escadas", "dueDate": "20 ago 2027"},
+            ],
             "incidents": [
-                {"id": "PCF-014", "equipment": "Porta corta-fogo",
-                 "location": "Piso 1 · corredor norte", "description": "Não fecha automaticamente.",
-                 "reportedAt": "08 dez 2026", "priority": "Urgente"},
-                {"id": "EXT-001", "equipment": "Extintor de pó ABC",
-                 "location": "Piso 1 · bloco D", "description": "Pó extintor no exterior.",
-                 "reportedAt": "06 dez 2026", "priority": "Urgente"}],
+                {
+                    "id": "PCF-014",
+                    "equipment": "Porta corta-fogo",
+                    "location": "Piso 1 · corredor norte",
+                    "description": "Não fecha automaticamente.",
+                    "reportedAt": "08 dez 2026",
+                    "priority": "Urgente",
+                },
+                {
+                    "id": "EXT-001",
+                    "equipment": "Extintor de pó ABC",
+                    "location": "Piso 1 · bloco D",
+                    "description": "Pó extintor no exterior.",
+                    "reportedAt": "06 dez 2026",
+                    "priority": "Urgente",
+                },
+            ],
             "maintenance": [
-                {"id": "CA-001", "equipment": "Central de alarme", "location": "Piso 0",
-                 "dueDate": "02 fev 2027", "daysUntil": 54}]}
+                {
+                    "id": "CA-001",
+                    "equipment": "Central de alarme",
+                    "location": "Piso 0",
+                    "dueDate": "02 fev 2027",
+                    "daysUntil": 54,
+                }
+            ],
+        }
+
+    # Determina o edifício principal (prefere o que tem equipamentos)
+    building = (
+        equipment_rows[0][3]
+        if equipment_rows and equipment_rows[0][3]
+        else db.scalar(select(Building).order_by(Building.created_at.asc()))
+    )
+    building_name = building.name if building else "Edifício Atlântico"
+    manager_name = (building.safety_delegate_name if building and building.safety_delegate_name else "Mariana Silva")
+
+    incidents: list[dict] = []
+    incident_eq_codes: set[str] = set()
+    for anomaly, record, eq, floor, zone in open_anomaly_rows:
+        loc_parts = [
+            floor.name if floor else None,
+            zone.name if zone else None,
+            (eq.location_description if eq else None) or record.location_text,
+        ]
+        location = " · ".join(p for p in loc_parts if p) or building_name
+        code = eq.asset_code if eq else (record.installation_name or record.record_number)
+        incident_eq_codes.add(code)
+        reporter_suffix = (
+            f" (reportado por {record.reporter_name})"
+            if record.reporter_name
+            else (" (reportado por Visitante)" if record.is_guest_report else "")
+        )
+        desc = record.description or record.title
+        if reporter_suffix and reporter_suffix not in desc:
+            desc = f"{desc}{reporter_suffix}"
+        incidents.append(
+            {
+                "record_id": str(record.id),
+                "id": code,
+                "equipment": eq.equipment_type if eq else (record.installation_name or "Equipamento"),
+                "location": location,
+                "description": desc,
+                "reportedAt": _fmt_short_date(record.occurred_at),
+                "priority": (
+                    "Urgente"
+                    if anomaly.severity in (AnomalySeverity.HIGH, AnomalySeverity.CRITICAL)
+                    else "Pendente"
+                ),
+                "reference": record.record_number,
+            }
+        )
+
+    maintenance: list[dict] = []
+    healthy: list[dict] = []
+    for eq, floor, zone, _ in equipment_rows:
+        if eq.asset_code in incident_eq_codes:
+            continue
+        loc_parts = [
+            floor.name if floor else None,
+            zone.name if zone else None,
+            eq.location_description,
+        ]
+        location = " · ".join(p for p in loc_parts if p) or building_name
+        due = eq.next_maintenance_date
+        days_until = (due - today).days if due else None
+        is_due_soon = (
+            eq.status in (EquipmentStatus.WARNING, EquipmentStatus.CRITICAL)
+            or (days_until is not None and days_until <= 60)
+        )
+        if is_due_soon:
+            maintenance.append(
+                {
+                    "id": eq.asset_code,
+                    "equipment": eq.equipment_type,
+                    "location": location,
+                    "dueDate": _fmt_short_date(due),
+                    "daysUntil": days_until,
+                }
+            )
+        else:
+            healthy.append(
+                {
+                    "id": eq.asset_code,
+                    "equipment": eq.equipment_type,
+                    "location": location,
+                    "dueDate": _fmt_short_date(due),
+                }
+            )
+
+    maintenance.sort(key=lambda item: (item["daysUntil"] is None, item["daysUntil"] if item["daysUntil"] is not None else 9999))
+
+    return {
+        "building": building_name,
+        "manager": manager_name,
+        "date": today_label,
+        "history": [],
+        "incidents": incidents,
+        "maintenance": maintenance,
+        "healthy": healthy,
+    }
 
 
 @router.get("/logo", include_in_schema=False)

@@ -1030,3 +1030,190 @@ button:focus-visible {
     height: 220px;
   }
 }
+
+/* Modal de empresas certificadas ANEPC (Região de Bragança) */
+#anepcContactsDialog {
+  border: 1px solid #dfe2e5;
+  border-radius: 8px;
+  width: min(680px, calc(100% - 24px));
+  max-height: 88vh;
+  padding: 26px;
+  color: #222222;
+}
+
+#anepcContactsDialog::backdrop {
+  background: rgba(0, 0, 0, 0.45);
+}
+
+.anepc-dialog-inner {
+  display: grid;
+  gap: 14px;
+}
+
+.anepc-dialog-inner > p {
+  margin: 0;
+  font-size: 13.5px;
+  color: #525252;
+  line-height: 1.5;
+}
+
+.anepc-contacts-list {
+  display: grid;
+  gap: 10px;
+}
+
+.anepc-company-card {
+  border: 1px solid #dfe2e5;
+  border-radius: 8px;
+  padding: 14px 16px;
+  background: #ffffff;
+  display: grid;
+  gap: 8px;
+}
+
+.anepc-company-top {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.anepc-company-top h3 {
+  margin: 0;
+  font: 600 15px "Libre Franklin", sans-serif;
+  color: #222222;
+}
+
+.anepc-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font: 600 11px "JetBrains Mono", monospace;
+  color: #15803d;
+  background: #f0fdf4;
+  border: 1px solid #bbf7d0;
+  padding: 3px 8px;
+  border-radius: 4px;
+  white-space: nowrap;
+}
+
+.anepc-company-meta-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.anepc-company-meta {
+  margin: 0;
+  font: 500 12px "JetBrains Mono", monospace;
+  color: #525252;
+  line-height: 1.4;
+}
+
+.anepc-maps-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font: 600 11.5px Inter, sans-serif;
+  color: #444444;
+  background: #f4f5f7;
+  border: 1px solid #dfe2e5;
+  border-radius: 5px;
+  padding: 4px 9px;
+  text-decoration: none;
+  white-space: nowrap;
+  transition: border-color 0.15s ease, color 0.15s ease;
+}
+
+.anepc-maps-link:hover {
+  border-color: #222222;
+  color: #222222;
+}
+
+.anepc-scopes {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.anepc-scope-tag {
+  font: 500 11px Inter, sans-serif;
+  color: #444444;
+  background: #f4f5f7;
+  border: 1px solid #e1e3e5;
+  padding: 2px 8px;
+  border-radius: 4px;
+}
+
+.anepc-company-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  padding-top: 8px;
+  border-top: 1px solid #eceeef;
+}
+
+.anepc-act {
+  text-decoration: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-height: 34px;
+  font: 600 12.5px Inter, sans-serif;
+  padding: 6px 13px;
+  border-radius: 6px;
+  cursor: pointer;
+  transition: background-color 0.15s ease, border-color 0.15s ease, color 0.15s ease;
+}
+
+.anepc-act-primary {
+  background: #222222;
+  border: 1px solid #222222;
+  color: #ffffff;
+}
+
+.anepc-act-primary:hover {
+  background: #383838;
+  border-color: #383838;
+}
+
+.anepc-act-semi {
+  background: #f4f5f7;
+  border: 1px solid #222222;
+  color: #222222;
+}
+
+.anepc-act-semi:hover {
+  background: #e8eaee;
+}
+
+.anepc-act-secondary {
+  background: #ffffff;
+  border: 1px solid #d5d7d9;
+  color: #525252;
+  font-weight: 500;
+}
+
+.anepc-act-secondary:hover {
+  border-color: #222222;
+  color: #222222;
+}
+
+.anepc-dialog-footer {
+  display: flex;
+  justify-content: flex-end;
+  padding-top: 6px;
+  border-top: 1px solid #eceeef;
+}
+
+.card-bottom-actions {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+}

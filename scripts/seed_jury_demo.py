@@ -32,6 +32,7 @@ from app.modules.maintenance.models import (
     PlanStatus,
 )
 from app.modules.organizations.models import Building, Entity, ExternalCompany, Floor, Zone
+from app.modules.organizations.repository import AnepcCompanyRepository
 from app.modules.safety_records.models import (
     Anomaly,
     AnomalySeverity,
@@ -233,7 +234,8 @@ def seed_jury_demo() -> None:
         manager = users_by_email["mariana.silva@soter-demo.pt"]
         tech = users_by_email["carlos.mendes@soter-demo.pt"]
 
-        # 3. Empresas externas certificadas e Bombeiros
+        # 3. Empresas externas certificadas (ANEPC — Região de Bragança) e Bombeiros
+        AnepcCompanyRepository(db).ensure_braganca_certified_companies()
         companies_spec = [
             ("508888111", "SegurFogo Manutenções, Lda.", "ANEPC-4413"),
             ("507777222", "Rui Extintores & Sistemas, Lda.", "ANEPC-2981"),

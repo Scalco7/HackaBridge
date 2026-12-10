@@ -5,7 +5,7 @@ from datetime import datetime, timezone
 import importlib.util
 import uuid
 
-from sqlalchemy import JSON, DateTime, Uuid, create_engine
+from sqlalchemy import JSON, DateTime, Uuid, create_engine, inspect, text
 from sqlalchemy.dialects.postgresql import JSONB
 from sqlalchemy.orm import DeclarativeBase, Mapped, Session, mapped_column, sessionmaker
 
@@ -84,3 +84,26 @@ def init_db() -> None:
     import app.modules  # noqa: F401
 
     Base.metadata.create_all(bind=engine)
+    _ensure_external_company_anepc_columns()
+
+
+def _ensure_external_company_anepc_columns() -> None:
+    """Garante colunas de certificação ANEPC em bancos já existentes (PostgreSQL/SQLite)."""
+    inspector = inspect(engine)
+    if "external_companies" not in inspector.get_table_names():
+        return
+    existing = {col["name"] for col in inspector.get_columns("external_companies")}
+    is_pg = engine.dialect.name == "postgresql"
+    json_sql = "JSONB" if is_pg else "JSON"
+    additions = [
+        ("website", "VARCHAR(255)"),
+        ("district", "VARCHAR(80)"),
+        ("certified_scopes", json_sql),
+        ("anepc_valid_until", "DATE"),
+    ]
+    missing = [(name, col_type) for name, col_type in additions if name not in existing]
+    if not missing:
+        return
+    with engine.begin() as conn:
+        for name, col_type in missing:
+            conn.execute(text(f"ALTER TABLE external_companies ADD COLUMN {name} {col_type}"))

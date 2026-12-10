@@ -8,9 +8,10 @@ from sqlalchemy.orm import Session
 
 from app.modules.alerts.models import Alert, AlertStatus, AlertType
 from app.modules.documents.models import Document
-from app.modules.equipments.models import Equipment
+from app.modules.equipments.models import Equipment, EquipmentStatus
 from app.modules.organizations.models import Building
 from app.modules.safety_records.models import (
+    Anomaly,
     DocumentRole,
     EquipmentDocument,
     InterventionResult,
@@ -113,6 +114,7 @@ class SafetyRecordRepository:
         self.db.add(record)
         self.db.flush()
 
+        now = datetime.now(timezone.utc)
         for eq in equipments:
             self.db.add(
                 MaintenanceIntervention(
@@ -120,11 +122,56 @@ class SafetyRecordRepository:
                     equipment_id=eq.id,
                     result=InterventionResult.APPROVED,
                     is_validated=True,
-                    validated_at=datetime.now(timezone.utc),
+                    validated_at=now,
                     notes=description,
                 )
             )
             eq.last_maintenance_date = occurred_at.date()
+            eq.status = EquipmentStatus.OK
+
+            # Fecha automaticamente anomalias (RS 3) abertas deste equipamento e encadeia RS 5 -> RS 3
+            open_anomalies = self.db.execute(
+                select(Anomaly, SafetyRecord)
+                .join(SafetyRecord, Anomaly.safety_record_id == SafetyRecord.id)
+                .where(
+                    Anomaly.equipment_id == eq.id,
+                    SafetyRecord.status.in_([RecordStatus.OPEN, RecordStatus.IN_PROGRESS]),
+                )
+            ).all()
+            for anomaly, open_rs3 in open_anomalies:
+                anomaly.resolved_at = now
+                anomaly.resolution_notes = description
+                open_rs3.status = RecordStatus.CLOSED
+                existing_link = self.db.scalar(
+                    select(SafetyRecordLink).where(
+                        SafetyRecordLink.source_record_id == record.id,
+                        SafetyRecordLink.target_record_id == open_rs3.id,
+                        SafetyRecordLink.relation_type == RecordLinkType.RESOLVES,
+                    )
+                )
+                if not existing_link:
+                    self.db.add(
+                        SafetyRecordLink(
+                            source_record_id=record.id,
+                            target_record_id=open_rs3.id,
+                            relation_type=RecordLinkType.RESOLVES,
+                            notes=f"Resolvido por {record.record_number}",
+                        )
+                    )
+
+            # Resolve alertas ativos de anomalia crítica associados a este equipamento
+            active_alerts = list(
+                self.db.scalars(
+                    select(Alert).where(
+                        Alert.equipment_id == eq.id,
+                        Alert.status == AlertStatus.ACTIVE,
+                        Alert.alert_type == AlertType.CRITICAL_ANOMALY,
+                    )
+                ).all()
+            )
+            for alert in active_alerts:
+                alert.status = AlertStatus.RESOLVED
+                alert.resolved_at = now
 
             for doc_id in (tech_doc_id, term_doc_id):
                 existing_eq_doc = self.db.scalar(

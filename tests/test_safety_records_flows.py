@@ -260,3 +260,52 @@ def test_user_facing_pages_omit_rs_jargon_and_include_firefighters_checkbox(
     assert "RS 3" not in hist_html
     assert "RS 5" not in hist_html
     assert "RS 1–RS 10" not in hist_html
+
+
+def test_guest_anomaly_report_appears_on_dashboard_and_closes_on_rs5_resolution(
+    client: TestClient,
+    db_session: Session,
+    tmp_path,
+    monkeypatch,
+) -> None:
+    monkeypatch.setattr(settings, "UPLOADS_DIR", str(tmp_path))
+    eq1, _ = _seed_two_equipments(db_session)
+
+    # 1. Visitante/anónimo reporta anomalia via página pública QR Code
+    guest_resp = client.post(
+        f"/p/equipment/{eq1.qr_code}/report/form",
+        data={
+            "reporter_type": "guest",
+            "description": "Extintor sem lacre e manómetro no vermelho.",
+        },
+    )
+    assert guest_resp.status_code == 201
+
+    # 2. Ticket aparece imediatamente em /api/v1/dashboard/data -> incidents
+    dash_before = client.get("/api/v1/dashboard/data").json()
+    matching = [item for item in dash_before["incidents"] if item["id"] == eq1.asset_code]
+    assert len(matching) == 1
+    assert "Extintor sem lacre" in matching[0]["description"]
+
+    # 3. Gestor trata o ticket registando manutenção corretiva (RS 5) com documentos obrigatórios
+    tech_doc_id = _upload_doc(client, "TECHNICAL_REPORT", "Laudo Recarga EXT-101")
+    term_doc_id = _upload_doc(client, "RESPONSIBILITY_TERM", "Termo Recarga EXT-101")
+    resolve_resp = client.post(
+        "/api/v1/safety-records/rs5",
+        json={
+            "equipment_codes": [eq1.asset_code],
+            "maintenance_kind": "corrective",
+            "work_description": "Extintor recarregado e selado conforme NP 4413.",
+            "performed_at": "2026-12-10",
+            "provider_name": "SegurFogo Manutenções, Lda.",
+            "technical_report_document_id": tech_doc_id,
+            "responsibility_term_document_id": term_doc_id,
+        },
+    )
+    assert resolve_resp.status_code == 201, resolve_resp.text
+
+    # 4. Ticket desaparece de incidents e equipamento volta a estar em dia (OK)
+    dash_after = client.get("/api/v1/dashboard/data").json()
+    assert not any(item["id"] == eq1.asset_code for item in dash_after["incidents"])
+    db_session.refresh(eq1)
+    assert eq1.status.value == "OK"

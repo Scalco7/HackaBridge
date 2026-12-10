@@ -6,7 +6,7 @@
 
 {% block head_extra %}
   <link rel="stylesheet" href="/static/dashboard/styles.css?v=7" />
-  <link rel="stylesheet" href="/static/dashboard/cards.css?v=9" />
+  <link rel="stylesheet" href="/static/dashboard/cards.css?v=11" />
   <link rel="stylesheet" href="/static/dashboard/documents.css?v=7" />
 {% endblock %}
 
@@ -284,10 +284,30 @@
       </div>
     </form>
   </dialog>
+
+  <!-- Modal 5: Contactos de empresas certificadas ANEPC (Região de Bragança) -->
+  <dialog id="anepcContactsDialog" aria-labelledby="anepcContactsTitle">
+    <div class="anepc-dialog-inner">
+      <div class="document-dialog-heading">
+        <div>
+          <span class="dialog-eyebrow">EMPRESAS CERTIFICADAS ANEPC · BRAGANÇA</span>
+          <h2 id="anepcContactsTitle">Contactos recomendados para manutenção</h2>
+        </div>
+        <button type="button" id="closeAnepcContacts" class="btn-secondary" aria-label="Fechar">Fechar</button>
+      </div>
+      <p id="anepcContactsSubtitle">Apenas empresas com registo ativo na ANEPC e habilitadas para este tipo de equipamento no distrito de Bragança.</p>
+      <div id="anepcContactsList" class="anepc-contacts-list" aria-live="polite"></div>
+      <div class="anepc-dialog-footer">
+        <a href="https://www.prociv.gov.pt" target="_blank" rel="noopener" id="anepcPortalLink" class="mini-plan-link-secondary">
+          Confirmar registo oficial na ANEPC ↗
+        </a>
+      </div>
+    </div>
+  </dialog>
 {% endblock %}
 
 {% block scripts %}
   <script src="/static/dashboard/report.js?v=7"></script>
-  <script src="/static/dashboard/app.js?v=7"></script>
+  <script src="/static/dashboard/app.js?v=10"></script>
   <script src="/static/dashboard/documents.js?v=5"></script>
 {% endblock %}

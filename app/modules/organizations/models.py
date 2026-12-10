@@ -1,8 +1,9 @@
 """Modelos ORM de Entidades, Edifícios, Andares, Setores/Zonas (2D/3D) e Empresas Externas."""
 
+from datetime import date
 import uuid
 
-from sqlalchemy import Float, ForeignKey, Integer, String, Text, UniqueConstraint, Uuid
+from sqlalchemy import Date, Float, ForeignKey, Integer, String, Text, UniqueConstraint, Uuid
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from app.core.database import Base, JSONType, TimestampMixin, UUIDPrimaryKeyMixin
@@ -147,4 +148,8 @@ class ExternalCompany(UUIDPrimaryKeyMixin, TimestampMixin, Base):
     company_type: Mapped[str | None] = mapped_column(String(60), nullable=True)
     phone: Mapped[str | None] = mapped_column(String(50), nullable=True)
     email: Mapped[str | None] = mapped_column(String(255), nullable=True)
+    website: Mapped[str | None] = mapped_column(String(255), nullable=True)
     address: Mapped[str | None] = mapped_column(Text, nullable=True)
+    district: Mapped[str | None] = mapped_column(String(80), nullable=True, index=True)
+    certified_scopes: Mapped[list[str] | None] = mapped_column(JSONType, nullable=True)
+    anepc_valid_until: Mapped[date | None] = mapped_column(Date, nullable=True)
