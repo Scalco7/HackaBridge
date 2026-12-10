@@ -399,7 +399,7 @@ async function openInterventionForm(ids, mode) {
             </div>
             <input type="file" class="sr-only-file" name="responsibility_term_file" id="respTermFile" accept="application/pdf,image/jpeg,image/png,image/webp" />
             <div class="file-dropzone" id="termDropzone" role="button" tabindex="0" aria-label="Selecionar Termo de Responsabilidade">
-              <span class="file-dropzone-icon"><i data-lucide="file-check-2" width="18" height="18"></i></span>
+              <span class="file-dropzone-icon"><i data-lucide="upload-cloud" width="18" height="18"></i></span>
               <span class="file-dropzone-copy">
                 <span class="file-dropzone-title" id="termDropTitle">Selecionar PDF ou imagem</span>
                 <span class="file-dropzone-sub" id="termDropSub">Arraste aqui ou clique · até 15 MB</span>

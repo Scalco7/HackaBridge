@@ -6,8 +6,7 @@ estruturados do PDF em memória, sem chamadas de rede nem chaves de API.
 
 from datetime import datetime
 import re
-
-import fitz  # PyMuPDF
+from typing import Any
 
 from app.core.exceptions import AppException
 from app.modules.documents.extraction_schemas import ExtractedReport, ExtinguisherItem
@@ -105,7 +104,7 @@ def _parse_extinguisher_table(rows: list[list[str | None]]) -> list[Extinguisher
     return items
 
 
-def _collect_all_cells(doc: fitz.Document) -> tuple[list[str], list[list[list[str | None]]]]:
+def _collect_all_cells(doc: Any) -> tuple[list[str], list[list[list[str | None]]]]:
     """Extrai todas as tabelas e células individuais de todas as páginas via PyMuPDF."""
     all_cells: list[str] = []
     all_tables: list[list[list[str | None]]] = []
@@ -132,7 +131,15 @@ def extract_report(content: bytes, mime_type: str) -> ExtractedReport:
         )
 
     try:
-        doc = fitz.open(stream=content, filetype="pdf")
+        import pymupdf
+    except ModuleNotFoundError as exc:
+        raise AppException(
+            "Extração automática de PDF indisponível neste ambiente.",
+            status_code=503,
+        ) from exc
+
+    try:
+        doc = pymupdf.open(stream=content, filetype="pdf")
     except Exception as exc:
         raise AppException(
             "Não foi possível abrir o ficheiro PDF. Verifique se o documento não está corrompido.",

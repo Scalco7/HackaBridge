@@ -5,7 +5,7 @@
 {% block topbar_section_label %}ARQUIVO DOCUMENTAL{% endblock %}
 
 {% block head_extra %}
-  <link rel="stylesheet" href="/static/dashboard/documents.css?v=3" />
+  <link rel="stylesheet" href="/static/dashboard/documents.css?v=8" />
   <style>
     .filters-bar {
       padding: 16px 20px;
@@ -112,6 +112,12 @@
       border-radius: 4px;
       overflow-wrap: anywhere;
     }
+    .doc-footer .btn-secondary {
+      max-width: 100%;
+      white-space: normal;
+      word-break: break-word;
+      text-align: center;
+    }
     .docs-empty {
       text-align: center;
       color: var(--text-secondary);
@@ -120,7 +126,12 @@
     }
 
     @media (max-width: 760px) {
-      .filters-bar { grid-template-columns: 1fr; }
+      .filters-bar { grid-template-columns: 1fr; padding: 14px; }
+      .filters-bar input,
+      .filters-bar select { font-size: 16px; }
+      .docs-list-wrap { padding: 14px; }
+      .doc-item { padding: 16px; }
+      .doc-footer .btn-secondary { width: 100%; }
     }
   </style>
 {% endblock %}

@@ -95,6 +95,9 @@ body.has-sidebar .topbar-context-label {
   text-transform: uppercase;
   color: #d4d4d4;
   line-height: 1.2;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
 body.has-sidebar .topbar-context-value {
@@ -633,6 +636,19 @@ body.has-sidebar .toast.show {
 
   body.has-sidebar .page h1 {
     font-size: 24px;
+  }
+}
+
+@media (max-width: 600px) {
+  body.has-sidebar .page-header,
+  body.has-sidebar .page-heading,
+  body.has-sidebar .intro {
+    align-items: stretch;
+  }
+
+  body.has-sidebar .page-header > .btn-primary,
+  body.has-sidebar .page-header > .btn-secondary {
+    width: 100%;
   }
 }
 
