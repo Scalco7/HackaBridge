@@ -61,6 +61,20 @@ def seed_demo_data() -> None:
             floor_1 = Floor(building_id=building.id, name="Piso 1", level_number=1)
             db.add(floor_1)
             db.flush()
+        floor_1.plan_2d_url = "/static/maps/piso-1.png"
+        floor_1.plan_2d_width = 28
+        floor_1.plan_2d_height = 26
+
+        floor_2 = db.scalar(
+            select(Floor).where(Floor.building_id == building.id, Floor.level_number == 2)
+        )
+        if not floor_2:
+            floor_2 = Floor(building_id=building.id, name="Piso 2", level_number=2)
+            db.add(floor_2)
+            db.flush()
+        floor_2.plan_2d_url = "/static/maps/piso-2.png"
+        floor_2.plan_2d_width = 28
+        floor_2.plan_2d_height = 26
 
         zone_ped = db.scalar(
             select(Zone).where(Zone.building_id == building.id, Zone.code == "PED")

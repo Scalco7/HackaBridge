@@ -1,0 +1,100 @@
+<!doctype html>
+<html lang="pt-BR">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="description" content="Plantas interativas e estado atualizado dos equipamentos de segurança." />
+    <title>Plantas 2D/3D — modellame</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@500;600&family=Libre+Franklin:wght@600;700&display=swap" rel="stylesheet" />
+    <link rel="stylesheet" href="/static/digital-twin/styles.css" />
+    <script type="module" src="https://ajax.googleapis.com/ajax/libs/model-viewer/4.0.0/model-viewer.min.js"></script>
+  </head>
+  <body>
+    <header class="topbar">
+      <a class="brand" href="/" aria-label="modellame"><img src="/static/images/brand/logo-big.png" alt="modellame" /></a>
+      <div class="topbar-title"><span>VISUALIZAÇÃO DO EDIFÍCIO</span><strong id="buildingName">Carregando plantas…</strong></div>
+      <a class="back-link" href="/">← Voltar ao painel</a>
+    </header>
+    <main class="page">
+      <section class="intro">
+        <div>
+          <p class="eyebrow">GÉMEO DIGITAL · SCIE</p>
+          <h1>Plantas e equipamentos</h1>
+          <p class="intro-copy">Explore cada piso e acompanhe os registos, anomalias e vencimentos dos equipamentos.</p>
+        </div>
+        <div class="building-select-wrap" id="buildingSelectWrap" hidden>
+          <label for="buildingSelect">Edifício</label>
+          <select id="buildingSelect"></select>
+        </div>
+      </section>
+
+      <section class="summary" aria-label="Resumo do estado dos equipamentos">
+        <div class="summary-item"><span class="status-dot ok"></span><span>Em dia</span><strong id="countOk">0</strong></div>
+        <div class="summary-item"><span class="status-dot due"></span><span>A vencer</span><strong id="countDue">0</strong></div>
+        <div class="summary-item"><span class="status-dot overdue"></span><span>Vencidos</span><strong id="countOverdue">0</strong></div>
+        <div class="summary-item"><span class="status-dot critical"></span><span>Anomalia</span><strong id="countCritical">0</strong></div>
+        <div class="summary-item"><span class="status-dot missing"></span><span>Por registar</span><strong id="countMissing">0</strong></div>
+      </section>
+
+      <nav class="view-tabs" aria-label="Tipo de planta">
+        <button type="button" class="view-tab active" data-view="2d" aria-pressed="true">Planta 2D</button>
+        <button type="button" class="view-tab" data-view="3d" aria-pressed="false">Modelo 3D</button>
+        <span class="refresh-state" id="refreshState" role="status">A atualizar…</span>
+      </nav>
+
+      <section class="workspace" id="view2d">
+        <div class="floor-tabs" id="floorTabs" aria-label="Pisos do edifício"></div>
+        <div class="view-grid">
+          <div class="plan-panel">
+            <div class="panel-toolbar">
+              <div><p class="eyebrow">VISTA 2D</p><h2 id="floorHeading">Piso</h2></div>
+              <div class="zoom-controls" aria-label="Controles de zoom">
+                <button type="button" id="zoomOut" aria-label="Diminuir zoom">−</button>
+                <span id="zoomLevel">100%</span>
+                <button type="button" id="zoomIn" aria-label="Aumentar zoom">+</button>
+                <button type="button" id="zoomReset">Centralizar</button>
+              </div>
+            </div>
+            <div class="map-viewport" id="mapViewport" aria-label="Planta interativa. Use a roda do rato para aproximar e arraste para mover.">
+              <div class="map-world" id="mapWorld">
+                <img id="planImage" alt="Planta arquitetónica do piso" />
+                <div class="drawing-area" id="drawingArea"></div>
+              </div>
+              <div class="map-empty" id="mapEmpty" hidden>Não há uma planta 2D configurada para este piso.</div>
+            </div>
+            <div class="map-footer"><span>Roda do rato: zoom</span><span>Arraste para mover</span><span id="mapScale">Planta de referência · 28 × 26 m</span></div>
+          </div>
+          <aside class="equipment-panel">
+            <div class="panel-heading"><div><p class="eyebrow">EQUIPAMENTOS</p><h2 id="equipmentCount">0 itens</h2></div><button type="button" class="refresh-button" id="refreshButton" aria-label="Atualizar agora">↻</button></div>
+            <div class="legend" aria-label="Legenda de estado"><span><i class="status-dot ok"></i>Em dia</span><span><i class="status-dot due"></i>A vencer</span><span><i class="status-dot overdue"></i>Vencido</span><span><i class="status-dot critical"></i>Anomalia</span><span><i class="status-dot missing"></i>Por registar</span></div>
+            <div class="equipment-list" id="equipmentList"></div>
+          </aside>
+        </div>
+      </section>
+
+      <section class="workspace" id="view3d" hidden>
+        <div class="floor-tabs" id="floorTabs3d" aria-label="Pisos do edifício"></div>
+        <div class="view-grid view-grid-3d">
+          <div class="model-panel">
+            <div class="panel-toolbar"><div><p class="eyebrow">VISTA 3D</p><h2 id="modelHeading">Modelo do edifício</h2></div><button type="button" class="button-secondary" id="backToPlan">← Voltar à planta 2D</button></div>
+            <div class="model-stage" id="modelStage">
+              <model-viewer id="modelViewer" camera-controls touch-action="pan-y" interaction-prompt="auto" shadow-intensity="0.7" exposure="1" alt="Modelo 3D interativo do edifício" hidden></model-viewer>
+              <iframe id="artifactFrame" title="Modelo 3D local da planta SCIE" src="/static/digital-twin/model-3d.html" loading="lazy" allowfullscreen hidden></iframe>
+              <div class="model-placeholder" id="modelPlaceholder">
+                <div><p class="eyebrow">MODELO 3D</p><h3>Escolha um equipamento para localizar</h3><p>Clique num equipamento na planta 2D para abrir o modelo no piso e na localização correspondentes.</p><button type="button" class="button-secondary" id="chooseEquipment">← Ir para a planta 2D</button></div>
+              </div>
+              <p class="model-note" id="modelNote">Modelo BIM integrado no app. Estados, identificações e vencimentos acompanham os registos do sistema.</p>
+            </div>
+          </div>
+          <aside class="equipment-panel detail-panel" id="detailPanel"></aside>
+        </div>
+      </section>
+      <p class="load-error" id="loadError" hidden></p>
+      <footer class="page-footer"><span id="lastUpdated">A aguardar atualização</span><span>Atualização automática a cada 5 segundos</span></footer>
+    </main>
+    <script src="/static/digital-twin/app.js"></script>
+  </body>
+</html>
+
