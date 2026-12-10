@@ -22,6 +22,7 @@ HackaBridge/
 ├── .env.example              # Modelo de variáveis de ambiente
 ├── .gitignore                # Arquivos ignorados pelo Git
 ├── ARCHITECTURE.md           # Instruções de arquitetura e regras para futuras alterações
+├── BRAND_IDENTITY.md         # Identidade visual, paleta de cores, tipografia e diretrizes de UI
 ├── CONTRIBUTING.md           # Guia passo a passo para novos desenvolvedores
 ├── pyproject.toml            # Configurações do projeto, Ruff e Pytest
 ├── requirements.txt          # Dependências de produção
@@ -124,3 +125,4 @@ ruff format .
 
 - **Novo no projeto?** Leia o [CONTRIBUTING.md](CONTRIBUTING.md) para aprender a criar novos módulos, rotas e trabalhar com Git sem conflitos.
 - **Vai alterar a estrutura ou adicionar novas camadas?** Leia o [ARCHITECTURE.md](ARCHITECTURE.md) com as regras e convenções oficiais do projeto.
+- **Vai desenvolver telas, componentes ou relatórios?** Siga o [BRAND_IDENTITY.md](BRAND_IDENTITY.md) com a identidade visual oficial da plataforma **modellame**.
